@@ -9,7 +9,7 @@ import remarkGfm from 'remark-gfm';
 import { useStore, EditorMode } from '../store';
 import { formatMessage, useI18n } from '../i18n';
 import { attachmentMarkdown, fileToDataURL, markdownUrlTransform, parseAttachmentId } from '../imageAttachments';
-import { registerEditorFlush } from '../editorFlush';
+import { flushEditor, getEditorDraft, stageEditorSave } from '../editorFlush';
 import { decodeTextBytes, detectTextEncoding, getDroppedTextTitle, isSupportedTextFile, TEXT_FILE_ENCODINGS, type TextFileEncoding } from '../droppedTextFile';
 import { computeSyncedScrollTop, shouldIgnoreScrollEcho, type ScrollSyncSource } from '../scrollSync';
 import { notes, tags } from '../../wailsjs/go/models';
@@ -372,11 +372,11 @@ export function NoteEditor({
   const [showMarkdownToolbar, setShowMarkdownToolbar] = useState(false);
   const [showLineNumbers, setShowLineNumbers] = useState(true);
   const [contextMenu, setContextMenu] = useState<EditorContextMenu | null>(null);
-  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const [draftNoteId, setDraftNoteId] = useState<string | undefined>();
   const latestDraftRef = useRef({ selectedNote, title, content });
   latestDraftRef.current = { selectedNote, title, content };
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingSaveRef = useRef<{ noteId: string; title: string; content: string } | null>(null);
+  const mountedRef = useRef(false);
   const tagMenuContainerRef = useRef<HTMLDivElement | null>(null);
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
@@ -389,6 +389,17 @@ export function NoteEditor({
   const undoStackRef = useRef<EditorSnapshot[]>([]);
   const undoNoteIdRef = useRef(selectedNote?.id);
   const previousCloseRequestTokenRef = useRef(closeRequestToken);
+
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+      if (useStore.getState().isUnlocked) {
+        void flushEditor().catch((error) => console.error('Failed to save editor draft:', error));
+      }
+    };
+  }, []);
 
   const updateSelectedNote = useCallback((nextNote: notes.Note | null) => {
     if (isControlledNote) {
@@ -404,18 +415,20 @@ export function NoteEditor({
     setNewTagColor(TAG_COLORS[0]);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (undoNoteIdRef.current !== selectedNote?.id) {
       undoStackRef.current = [];
       undoNoteIdRef.current = selectedNote?.id;
     }
     if (selectedNote) {
-      setTitle(getLimitedTitle(selectedNote.title || ''));
-      setContent(selectedNote.content || '');
+      const draft = getEditorDraft(selectedNote.id);
+      setTitle(draft?.title ?? getLimitedTitle(selectedNote.title || ''));
+      setContent(draft?.content ?? (selectedNote.content || ''));
     } else {
       setTitle('');
       setContent('');
     }
+    setDraftNoteId(selectedNote?.id);
   }, [selectedNote]);
 
   useEffect(() => {
@@ -628,132 +641,47 @@ export function NoteEditor({
   }, [pendingTextFile, encodingMenuOpen]);
 
   const saveNote = useCallback(async (): Promise<boolean> => {
-    if (!selectedNote) return true;
+    setIsSaving(true);
+    try {
+      await flushEditor();
+      return true;
+    } catch (error) {
+      alert(`${t.common.error}：${String(error)}`);
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  }, [t.common.error]);
 
-    const snapshot = { selectedNote, title, content };
-    const save = async (): Promise<boolean> => {
-      setIsSaving(true);
-      try {
-        const updated = await App.UpdateNote(selectedNote.id, title, content);
-        const current = latestDraftRef.current;
-        if (current.selectedNote === snapshot.selectedNote &&
-            current.title === snapshot.title && current.content === snapshot.content) {
-          updateSelectedNote(updated);
-        }
-        if (pendingSaveRef.current?.noteId === snapshot.selectedNote.id &&
-            pendingSaveRef.current.title === snapshot.title &&
-            pendingSaveRef.current.content === snapshot.content) {
-          pendingSaveRef.current = null;
-        }
-        const notesList = await App.ListNotes();
+  useLayoutEffect(() => {
+    if (!selectedNote || selectedNote.id !== draftNoteId) return;
+    const pending = getEditorDraft(selectedNote.id);
+    if (pending?.title === title && pending.content === content) return;
+    if (!pending && title === getLimitedTitle(selectedNote.title || '') && content === selectedNote.content) return;
+
+    stageEditorSave(selectedNote.id, { title, content }, async () => {
+      const updated = await App.UpdateNote(selectedNote.id, title, content);
+      const current = latestDraftRef.current;
+      if (mountedRef.current && current.selectedNote?.id === selectedNote.id &&
+          current.title === title && current.content === content) {
+        updateSelectedNote(updated);
+      }
+      void App.ListNotes().then((notesList) => {
         const safeNotes = notesList || [];
         setNotes(safeNotes);
         onNotesReloaded?.(safeNotes);
-        return true;
-      } catch (error) {
-        console.error('Failed to save note:', error);
-        alert(`${t.common.error}：${String(error)}`);
-        return false;
-      } finally {
-        setIsSaving(false);
-      }
-    };
-    // Serialize database writes, including close-time saves.
-    const pending = saveQueueRef.current.then(save);
-    saveQueueRef.current = pending.catch(() => undefined);
-    return pending;
-  }, [selectedNote, title, content, updateSelectedNote, setNotes, onNotesReloaded, t.common.error]);
-
-  const flushPendingSave = useCallback(async () => {
-    const pending = pendingSaveRef.current;
-    if (!pending) return;
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-    }
-
-    const current = latestDraftRef.current;
-    if (current.selectedNote?.id === pending.noteId &&
-        pending.title === current.selectedNote.title &&
-        pending.content === current.selectedNote.content) {
-      pendingSaveRef.current = null;
-      return;
-    }
-    if (current.selectedNote?.id === pending.noteId &&
-        current.title === pending.title && current.content === pending.content) {
-      if (await saveNote() && pendingSaveRef.current === pending) {
-        pendingSaveRef.current = null;
-      }
-      return;
-    }
-
-    const save = saveQueueRef.current.then(async () => {
-      await App.UpdateNote(pending.noteId, pending.title, pending.content);
-      const notesList = await App.ListNotes();
-      const safeNotes = notesList || [];
-      setNotes(safeNotes);
-      onNotesReloaded?.(safeNotes);
+      }).catch((error) => console.error('Failed to refresh notes:', error));
     });
-    saveQueueRef.current = save.catch(() => undefined);
-    await save;
-    if (pendingSaveRef.current === pending) {
-      pendingSaveRef.current = null;
-    }
-  }, [saveNote, setNotes, onNotesReloaded]);
-
-  useEffect(() => registerEditorFlush(flushPendingSave), [flushPendingSave]);
-
-  useEffect(() => {
-    const activeNote = selectedNote;
-    return () => {
-      const pending = pendingSaveRef.current;
-      if (!activeNote || !pending || pending.noteId !== activeNote.id) return;
-      if (pending.title === activeNote.title && pending.content === activeNote.content) {
-        pendingSaveRef.current = null;
-        return;
-      }
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-        saveTimeoutRef.current = null;
-      }
-      pendingSaveRef.current = null;
-      const save = saveQueueRef.current.then(async () => {
-        await App.UpdateNote(pending.noteId, pending.title, pending.content);
-        const notesList = await App.ListNotes();
-        const safeNotes = notesList || [];
-        setNotes(safeNotes);
-        onNotesReloaded?.(safeNotes);
-      });
-      saveQueueRef.current = save.catch((error) => {
-        console.error('Failed to save note after selection changed:', error);
-      });
-    };
-  }, [selectedNote, setNotes, onNotesReloaded]);
-
-  useEffect(() => {
-    if (!selectedNote) return;
 
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
 
-    const pending = { noteId: selectedNote.id, title, content };
-    pendingSaveRef.current = pending;
     saveTimeoutRef.current = setTimeout(() => {
       saveTimeoutRef.current = null;
-      if (title !== selectedNote.title || content !== selectedNote.content) {
-        saveNote();
-      } else if (pendingSaveRef.current === pending) {
-        pendingSaveRef.current = null;
-      }
+      void saveNote();
     }, 800);
-
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-    };
-  }, [title, content, selectedNote, saveNote]);
+  }, [title, content, selectedNote, draftNoteId, saveNote, updateSelectedNote, setNotes, onNotesReloaded]);
 
   const handleAddTag = async (tag: tags.Tag) => {
     if (!selectedNote) return;

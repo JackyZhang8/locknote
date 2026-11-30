@@ -56,6 +56,7 @@ type Core struct {
 	lastActivity          time.Time
 	lockTimer             *time.Timer
 	lockCallback          LockCallback
+	autoLockRequest       func()
 }
 
 // SetupResult 是初始化密码后的返回结果
@@ -128,6 +129,12 @@ func (c *Core) SetLockCallback(cb LockCallback) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.lockCallback = cb
+}
+
+func (c *Core) SetAutoLockRequest(request func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.autoLockRequest = request
 }
 
 // GetDataDir 返回数据目录路径
@@ -483,7 +490,7 @@ func (c *Core) startLockTimer() {
 		c.lockTimer = nil
 	}
 
-	if autoLockMinutes <= 0 {
+	if autoLockMinutes <= 0 || !c.isUnlocked {
 		return
 	}
 
@@ -494,6 +501,7 @@ func (c *Core) startLockTimer() {
 		elapsed := time.Since(c.lastActivity)
 		unlocked := c.isUnlocked
 		cb := c.lockCallback
+		request := c.autoLockRequest
 		c.mu.RUnlock()
 
 		if !unlocked {
@@ -501,6 +509,11 @@ func (c *Core) startLockTimer() {
 		}
 
 		if elapsed >= autoLockDuration {
+			if request != nil {
+				request()
+				c.startLockTimer()
+				return
+			}
 			c.Lock()
 			if cb != nil {
 				cb()

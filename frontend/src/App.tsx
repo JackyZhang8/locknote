@@ -9,7 +9,7 @@ import { SetupScreen } from './components/SetupScreen';
 import { StartupProgressScreen } from './components/StartupProgressScreen';
 import * as App from '../wailsjs/go/main/App';
 import { EventsEmit, EventsOn } from '../wailsjs/runtime/runtime';
-import { flushEditor } from './editorFlush';
+import { flushEditor, runAfterEditorSave } from './editorFlush';
 import { formatMessage, useI18n } from './i18n';
 
 const loadMainLayout = () => import('./components/MainLayout');
@@ -212,11 +212,12 @@ function AppRoot() {
           e.preventDefault();
           void (async () => {
             try {
-              await flushEditor();
-              await App.Lock();
-              useStore.getState().setUnlocked(false);
+              await runAfterEditorSave(async () => {
+                await App.Lock();
+                useStore.getState().setUnlocked(false);
+              });
             } catch (error) {
-              console.error('Failed to lock:', error);
+              alert(`${t.common.error}：${String(error)}`);
             }
           })();
           return;
@@ -241,46 +242,63 @@ function AppRoot() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isUnlocked]);
+  }, [isUnlocked, t.common.error]);
 
   useEffect(() => {
-    const offLocked = EventsOn('app:locked', () => {
-      useStore.getState().setUnlocked(false);
+    const offLocked = EventsOn('app:locked', () => useStore.getState().setUnlocked(false));
+    const offBeforeLock = EventsOn('app:before-lock', async (requestID: number) => {
+      if (!useStore.getState().isUnlocked) return;
+      try {
+        await runAfterEditorSave(() => App.ConfirmAutoLock(requestID), true);
+      } catch (error) {
+        console.error('Automatic lock could not save editor draft:', error);
+        await App.ConfirmAutoLock(requestID).catch(console.error);
+      }
     });
 
     return () => {
       offLocked();
+      offBeforeLock();
     };
   }, []);
 
   useEffect(() => {
+    const saveInBackground = () => {
+      if (!useStore.getState().isUnlocked) return;
+      void flushEditor().catch((error) => console.error('Failed to save editor draft:', error));
+    };
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        void flushEditor();
+        saveInBackground();
       }
     };
-    const handleBlur = () => {
-      void flushEditor();
-    };
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('blur', handleBlur);
+    window.addEventListener('blur', saveInBackground);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('blur', saveInBackground);
     };
   }, []);
 
   useEffect(() => {
     const offBeforeClose = EventsOn('app:before-close', async () => {
-      await flushEditor();
-      App.ConfirmClose().catch((error) => {
-        console.error('Failed to confirm window close:', error);
-      });
+      try {
+        await runAfterEditorSave(App.ConfirmClose);
+      } catch (error) {
+        alert(`${t.common.error}：${String(error)}`);
+      }
     });
     return () => {
       offBeforeClose();
     };
-  }, []);
+  }, [t.common.error]);
+
+  useEffect(() => {
+    if (!isUnlocked) return;
+    void flushEditor().catch((error) => {
+      if (useStore.getState().isUnlocked) alert(`${t.common.error}：${String(error)}`);
+    });
+  }, [isUnlocked, t.common.error]);
 
   // Track user activity to reset the idle lock timer
   useEffect(() => {

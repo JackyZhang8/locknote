@@ -1,34 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { flushEditor, registerEditorFlush } from './editorFlush.js';
+import { getEditorDraft, runAfterEditorSave, stageEditorSave } from './editorFlush.js';
 
-test('flushEditor awaits the registered editor save and unregister removes it', async () => {
-  let completed = false;
-  const unregister = registerEditorFlush(async () => {
-    await Promise.resolve();
-    completed = true;
+test('lock or close waits for in-flight and newly staged drafts', async () => {
+  const events: string[] = [];
+  let finishWrite!: () => void;
+  const blocked = new Promise<void>((resolve) => { finishWrite = resolve; });
+  stageEditorSave('note', { title: 'old', content: 'old body' }, async () => {
+    events.push('writing old draft');
+    await blocked;
   });
-
-  await flushEditor();
-  assert.equal(completed, true);
-
-  unregister();
-  completed = false;
-  await flushEditor();
-  assert.equal(completed, false);
+  const transition = runAfterEditorSave(async () => { events.push('transition'); });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(events, ['writing old draft']);
+  stageEditorSave('note', { title: 'new', content: 'new body' }, async () => {
+    events.push('saved new draft');
+  });
+  finishWrite();
+  await transition;
+  assert.deepEqual(events, ['writing old draft', 'saved new draft', 'transition']);
 });
 
-test('flushEditor swallows save errors', async () => {
-  const unregister = registerEditorFlush(async () => {
-    throw new Error('save failed');
+test('failed drafts survive a transition and can be retried', async () => {
+  const events: string[] = [];
+  let fail = true;
+  stageEditorSave('first', { title: 'first', content: 'first body' }, async () => {
+    if (fail) throw new Error('save failed');
+    events.push('first');
   });
-  let rejected = false;
-  try {
-    await flushEditor();
-  } catch {
-    rejected = true;
-  } finally {
-    unregister();
-  }
-  assert.equal(rejected, false);
+  stageEditorSave('second', { title: 'second', content: 'second body' }, async () => {
+    events.push('second');
+  });
+  const close = async () => { events.push('close'); };
+  const result = await runAfterEditorSave(close).then(() => 'closed', (error: Error) => error.message);
+  assert.equal(result, 'save failed');
+  assert.deepEqual(events, []);
+  assert.deepEqual(getEditorDraft('first'), { title: 'first', content: 'first body' });
+  fail = false;
+  await runAfterEditorSave(close);
+  assert.deepEqual(events, ['first', 'second', 'close']);
 });

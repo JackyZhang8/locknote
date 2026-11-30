@@ -34,7 +34,9 @@ type App struct {
 	watcherStop       chan struct{}
 	lastMinimized     bool
 	allowClose        atomic.Bool
-	closeRequestStart atomic.Bool
+	autoLockMu        sync.Mutex
+	autoLockTimer     *time.Timer
+	autoLockRequestID int
 }
 
 func NewApp() *App {
@@ -109,11 +111,7 @@ func (a *App) startCoreInitialization(ctx context.Context) {
 		a.core = c
 
 		// 设置锁定回调，用于发送桌面端事件
-		a.core.SetLockCallback(func() {
-			if a.ctx != nil {
-				runtime.EventsEmit(a.ctx, "app:locked")
-			}
-		})
+		a.core.SetAutoLockRequest(a.requestAutoLock)
 		a.coreMu.Unlock()
 		close(a.coreReady)
 	}()
@@ -174,6 +172,9 @@ func (a *App) startWindowWatcherOnce() {
 
 func (a *App) shutdown(ctx context.Context) {
 	a.stopWindowWatcher()
+	a.autoLockMu.Lock()
+	defer a.autoLockMu.Unlock()
+	a.lockNow()
 	if c := a.getCoreIfReady(); c != nil {
 		c.Close()
 	}
@@ -183,14 +184,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 	if a.allowClose.Load() {
 		return false
 	}
-	if a.closeRequestStart.CompareAndSwap(false, true) {
-		runtime.EventsEmit(ctx, "app:before-close")
-		time.AfterFunc(3*time.Second, func() {
-			if !a.allowClose.Swap(true) {
-				runtime.Quit(ctx)
-			}
-		})
-	}
+	runtime.EventsEmit(ctx, "app:before-close")
 	return true
 }
 
@@ -234,8 +228,7 @@ func (a *App) checkWindowState() {
 		if c := a.getCoreIfReady(); c != nil && c.IsUnlocked() {
 			settings, _ := c.GetSettings()
 			if settings != nil && settings.LockOnMinimize {
-				c.Lock()
-				runtime.EventsEmit(a.ctx, "app:locked")
+				a.requestAutoLock()
 			}
 		}
 	}
@@ -278,9 +271,43 @@ func (a *App) Unlock(password string) (bool, error) {
 }
 
 func (a *App) Lock() {
+	a.autoLockMu.Lock()
+	defer a.autoLockMu.Unlock()
+	a.lockNow()
+}
+
+func (a *App) lockNow() {
+	if a.autoLockTimer != nil {
+		a.autoLockTimer.Stop()
+		a.autoLockTimer = nil
+	}
 	if c := a.getCoreIfReady(); c != nil {
 		c.Lock()
 	}
+}
+
+func (a *App) requestAutoLock() {
+	a.autoLockMu.Lock()
+	defer a.autoLockMu.Unlock()
+	if a.ctx == nil || a.autoLockTimer != nil || !a.IsUnlocked() {
+		return
+	}
+	a.autoLockRequestID++
+	requestID := a.autoLockRequestID
+	a.autoLockTimer = time.AfterFunc(5*time.Second, func() {
+		a.ConfirmAutoLock(requestID)
+	})
+	runtime.EventsEmit(a.ctx, "app:before-lock", requestID)
+}
+
+func (a *App) ConfirmAutoLock(requestID int) {
+	a.autoLockMu.Lock()
+	defer a.autoLockMu.Unlock()
+	if a.autoLockTimer == nil || requestID != a.autoLockRequestID {
+		return
+	}
+	a.lockNow()
+	runtime.EventsEmit(a.ctx, "app:locked")
 }
 
 func (a *App) IsUnlocked() bool {

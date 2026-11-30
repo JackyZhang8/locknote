@@ -126,7 +126,7 @@ export function MainLayout() {
   };
 
   return (
-    <div className="h-screen flex bg-background">
+    <div id="unlocked-workspace" className="h-screen flex bg-background">
       <Sidebar />
       <main className="min-w-0 flex-1 flex flex-col overflow-hidden">
         {undecryptableNotes > 0 && (
