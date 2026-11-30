@@ -232,7 +232,7 @@ Backups contain only notes, history, and attachments; they do not contain tags, 
 
 ## Version
 
-v1.1.0
+v1.1.1
 
 ## License
 
