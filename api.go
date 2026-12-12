@@ -486,6 +486,15 @@ func (a *App) maintenanceProgress(action string) func(int) {
 	}
 }
 
+func (a *App) MaintainDatabase(compact bool) (int64, error) {
+	vault, err := a.coreOrErr()
+	if err != nil {
+		return 0, err
+	}
+	a.UpdateActivity()
+	return vault.MaintainDatabase(compact)
+}
+
 func (a *App) CheckHealth() (notes.HealthReport, error) {
 	core, err := a.coreOrErr()
 	if err != nil {

@@ -601,6 +601,18 @@ func (c *Core) Backup() *backup.Service {
 	return c.backupService
 }
 
+func (c *Core) MaintainDatabase(compact bool) (int64, error) {
+	if !c.IsUnlocked() {
+		return 0, os.ErrPermission
+	}
+	if compact {
+		if err := c.db.Compact(c.backupService.CheckDataSpace); err != nil {
+			return 0, err
+		}
+	}
+	return c.db.FreePageBytes()
+}
+
 func (c *Core) RestoreBackup(path string) error {
 	c.mu.RLock()
 	key := append([]byte(nil), c.dataKey...)

@@ -330,6 +330,9 @@ export const enUS: Translations = {
 
   // Backup
   backup: {
+    compact: 'Check database space',
+    freePages: 'Unused database pages: about {count} KiB.',
+    compactConfirm: 'Compact the database to reclaim space? Writes will pause. Keep the app open.',
     processed: 'Files processed: {count}',
     diagnostics: 'Maintenance log for this session (last 50 events)',
     dailyLabel: 'Automatic backup',

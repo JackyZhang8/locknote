@@ -2,9 +2,43 @@ package database
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestCompactDatabase(t *testing.T) {
+	store, err := New(filepath.Join(t.TempDir(), "locknote.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if _, err := store.db.Exec(`CREATE TABLE scratch(data BLOB); INSERT INTO scratch VALUES(zeroblob(1048576)); DELETE FROM scratch; INSERT INTO tags(id,name) VALUES('keep','keep')`); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.FreePageBytes()
+	if err != nil || before == 0 {
+		t.Fatal(before, err)
+	}
+	if err := store.Compact(func(int64) error { return os.ErrPermission }); err != os.ErrPermission {
+		t.Fatal(err)
+	}
+	if err := store.Compact(func(need int64) error {
+		if need < before {
+			t.Fatal(need)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := store.FreePageBytes(); err != nil || after >= before {
+		t.Fatal(after, err)
+	}
+	var name string
+	if err := store.db.QueryRow(`SELECT name FROM tags WHERE id='keep'`).Scan(&name); err != nil || name != "keep" {
+		t.Fatal(name, err)
+	}
+}
 
 func TestLargeTagBatch(t *testing.T) {
 	store, err := New(filepath.Join(t.TempDir(), "locknote.db"))

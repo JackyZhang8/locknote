@@ -24,6 +24,11 @@ func (service *Service) checkSpace(dir string, need uint64) (uint64, error) {
 	return free - spaceReserve, nil
 }
 
+func (service *Service) CheckDataSpace(need int64) error {
+	_, err := service.checkSpace(service.dataDir, uint64(need))
+	return err
+}
+
 type guardedWriter struct {
 	service   *Service
 	dir       string

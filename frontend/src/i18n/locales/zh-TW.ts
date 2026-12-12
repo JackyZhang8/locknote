@@ -330,6 +330,9 @@ export const zhTW: Translations = {
 
   // 備份
   backup: {
+    compact: '資料庫空間檢查',
+    freePages: '資料庫閒置頁面約佔 {count} KiB。',
+    compactConfirm: '壓縮資料庫以回收空間？期間將暫停寫入，請勿退出應用程式。',
     processed: '已處理 {count} 個檔案',
     diagnostics: '本次執行的維護記錄（最近 50 筆）',
     dailyLabel: '自動備份',

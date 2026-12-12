@@ -70,6 +70,26 @@ export function BackupView({ embedded = false }: BackupViewProps) {
     };
   }, [showRestoreConfirm]);
 
+  const maintainDatabase = async () => {
+    setLoading('compact');
+    setMessage(null);
+    try {
+      await flushEditor();
+      const free = await App.MaintainDatabase(false);
+      const report = (bytes: number) => formatMessage(t.backup.freePages, { count: Math.ceil(bytes / 1024) });
+      if (!free || !window.confirm(`${report(free)}\n${t.backup.compactConfirm}`)) {
+        setMessage({ type: 'success', text: report(free) });
+        return;
+      }
+      const remaining = await App.MaintainDatabase(true);
+      setMessage({ type: 'success', text: `${t.common.success} · ${report(remaining)}` });
+    } catch (error) {
+      setMessage({ type: 'error', text: String(error) });
+    } finally {
+      setLoading(null);
+    }
+  };
+
   const checkHealth = async () => {
     setLoading('health');
     setMessage(null);
@@ -185,6 +205,9 @@ export function BackupView({ embedded = false }: BackupViewProps) {
 
       <div className={embedded ? '' : 'flex-1 overflow-y-auto p-6'}>
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3 border-b border-gray-200 pb-3">
+          <button type="button" onClick={maintainDatabase} disabled={loading !== null} className="text-sm text-accent disabled:opacity-50">
+            {loading === 'compact' ? t.common.loading : t.backup.compact}
+          </button>
           <button type="button" onClick={checkHealth} disabled={loading !== null}
             className="inline-flex items-center gap-2 text-sm text-accent disabled:opacity-50">
             <ShieldCheck size={16} />{loading === 'health' ? t.common.loading : t.backup.health}

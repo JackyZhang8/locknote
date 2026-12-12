@@ -328,6 +328,9 @@ export const zhCN = {
 
   // 备份
   backup: {
+    compact: '数据库空间检查',
+    freePages: '数据库空闲页约占 {count} KiB。',
+    compactConfirm: '压缩数据库以回收空间？期间将暂停写入，请勿退出应用。',
     processed: '已处理 {count} 个文件',
     diagnostics: '本次运行的维护记录（最近 50 条）',
     dailyLabel: '自动备份',
