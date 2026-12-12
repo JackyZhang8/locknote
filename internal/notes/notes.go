@@ -19,6 +19,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -733,13 +734,19 @@ func (s *Service) CancelSearch(id string) {
 	}
 }
 
-func (s *Service) SearchRequest(query, id string) ([]*Note, error) {
+type SearchProgress func(done, total int, batch []*Note)
+
+func (s *Service) SearchRequest(query, id string, progress SearchProgress) ([]*Note, error) {
 	ctx, cancel := s.beginSearch(id)
 	defer cancel()
-	return s.search(ctx, query)
+	return s.searchBatches(ctx, query, 128, progress)
 }
 
 func (s *Service) search(ctx context.Context, query string) ([]*Note, error) {
+	return s.searchBatches(ctx, query, 128, nil)
+}
+
+func (s *Service) searchBatches(ctx context.Context, query string, size int, progress SearchProgress) ([]*Note, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -757,6 +764,29 @@ func (s *Service) search(ctx context.Context, query string) ([]*Note, error) {
 	}
 
 	query = strings.ToLower(query)
+	results := make([]*Note, 0)
+	done := 0
+	for chunk := range slices.Chunk(metas, size) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		batch, err := s.searchChunk(ctx, chunk, key, query)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, batch...)
+		done += len(chunk)
+		if progress != nil && ctx.Err() == nil {
+			progress(done, len(metas), batch)
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
+func (s *Service) searchChunk(ctx context.Context, metas []*database.NoteMeta, key []byte, query string) ([]*Note, error) {
 	noteIDs := make([]string, len(metas))
 	for i, meta := range metas {
 		noteIDs[i] = meta.ID

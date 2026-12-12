@@ -6,6 +6,7 @@ import { formatMessage, useI18n } from '../i18n';
 import { TagsPanel } from './TagsView';
 import { notes as notesModel } from '../../wailsjs/go/models';
 import * as App from '../../wailsjs/go/main/App';
+import { EventsOn } from '../../wailsjs/runtime/runtime';
 
 let requestSequence = 0;
 
@@ -42,7 +43,12 @@ export function SearchView() {
 
   useEffect(() => {
     searchRef.current?.focus();
-    return handleCancel;
+    const off = EventsOn('search:batch', (id: string, done: number, total: number, batch: notesModel.Note[]) => {
+      if (activeRequest.current !== id || !useStore.getState().isUnlocked) return;
+      setSearchProgress(Math.floor(done * 100 / total));
+      if (batch.length) setSearchResults(useStore.getState().searchResults.concat(batch));
+    });
+    return () => { off(); handleCancel(); };
   }, []);
 
   const handleSearch = async () => {
@@ -53,6 +59,8 @@ export function SearchView() {
     }
 
     setIsSearching(true);
+    setSearchResults([]);
+    setSearchQuery(localQuery);
     setSearchProgress(0);
     const id = String(++requestSequence);
     activeRequest.current = id;

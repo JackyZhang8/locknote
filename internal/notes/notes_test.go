@@ -15,6 +15,39 @@ import (
 	"locknote/internal/database"
 )
 
+func TestSearchBatches(t *testing.T) {
+	service := newTestNotesService(t)
+	for range 5 {
+		if _, err := service.Create("match", "body"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var streamed []*Note
+	var steps []int
+	results, err := service.searchBatches(context.Background(), "match", 2, func(done, total int, batch []*Note) {
+		if total != 5 {
+			t.Fatal(total)
+		}
+		steps = append(steps, done)
+		streamed = append(streamed, batch...)
+	})
+	if err != nil || fmt.Sprint(steps) != "[2 4 5]" || len(results) != 5 || len(streamed) != 5 {
+		t.Fatal(steps, err)
+	}
+	for index, note := range results {
+		if note.ID != streamed[index].ID {
+			t.Fatal("batch order")
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls := 0
+	_, err = service.searchBatches(ctx, "absent", 2, func(done, total int, batch []*Note) { calls++; cancel() })
+	if err != context.Canceled || calls != 1 {
+		t.Fatal(calls, err)
+	}
+}
+
 func TestSearchRequestCancellation(t *testing.T) {
 	service := newTestNotesService(t)
 	first, finish := service.beginSearch("first")

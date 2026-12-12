@@ -173,7 +173,11 @@ func (a *App) SearchNotes(query, id string) ([]*notes.Note, error) {
 	}
 
 	a.UpdateActivity()
-	return c.Notes().SearchRequest(query, id)
+	return c.Notes().SearchRequest(query, id, func(done, total int, batch []*notes.Note) {
+		if done < total && c.IsUnlocked() {
+			runtime.EventsEmit(a.ctx, "search:batch", id, done, total, batch)
+		}
+	})
 }
 
 func (a *App) MigrateOldNotes() (int, error) {
