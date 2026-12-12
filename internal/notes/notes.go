@@ -24,12 +24,12 @@ import (
 )
 
 type Service struct {
-	db         *database.DB
-	dataDir    string
-	crypto     *crypto.Service
-	masterKey  []byte
-	mu         sync.RWMutex
-	cacheMu    sync.Mutex
+	db        *database.DB
+	dataDir   string
+	crypto    *crypto.Service
+	masterKey []byte
+	mu        sync.RWMutex
+	cacheMu   sync.Mutex
 	// contentCache 是解密后正文的 LRU 缓存，用于加速列表与搜索。
 	contentCache map[string]*list.Element
 	cacheOrder   *list.List
@@ -929,22 +929,33 @@ func (s *Service) ImportFromBackup(backupPath, displayKey string) (int, error) {
 
 	// 备份不包含校验文件，无法判断它是哪个版本的密钥派生的，
 	// 因此依次尝试当前版本与历史版本，取第一个能导入的。
+	var lastErr error
 	for _, importKey := range candidates {
-		importedCount := s.importNotesWithKey(notesDir, importKey)
-		if importedCount > 0 {
+		importedCount, matched, importErr := s.importNotesWithKey(notesDir, importKey)
+		if matched {
 			s.ClearContentCache()
-			return importedCount, nil
+			return importedCount, importErr
 		}
+		lastErr = importErr
 	}
 
-	return 0, errors.New("无法导入任何笔记，请检查密钥是否正确")
+	return 0, errors.Join(errors.New("无法导入任何笔记，请检查密钥是否正确"), lastErr)
 }
 
-func (s *Service) importNotesWithKey(notesDir string, importKey []byte) int {
-	importedCount := 0
-	_ = filepath.Walk(notesDir, func(path string, info os.FileInfo, walkErr error) error {
+func (s *Service) importNotesWithKey(notesDir string, importKey []byte) (int, bool, error) {
+	importedCount, failed := 0, 0
+	matched := false
+	var reasons []string
+	failure := func(path string, err error) error {
+		failed++
+		if len(reasons) < 5 {
+			reasons = append(reasons, filepath.Base(path)+": "+err.Error())
+		}
+		return nil
+	}
+	err := filepath.Walk(notesDir, func(path string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
-			return nil
+			return failure(path, walkErr)
 		}
 		if info.IsDir() || !strings.HasSuffix(info.Name(), ".enc") {
 			return nil
@@ -952,26 +963,30 @@ func (s *Service) importNotesWithKey(notesDir string, importKey []byte) int {
 
 		ciphertext, err := os.ReadFile(path)
 		if err != nil {
-			return nil
+			return failure(path, err)
 		}
 
 		plaintext, err := s.crypto.Decrypt(importKey, ciphertext)
 		if err != nil {
-			return nil
+			return failure(path, fmt.Errorf("解密失败: %w", err))
 		}
+		matched = true
 
 		var noteContent NoteContent
 		if err := json.Unmarshal(plaintext, &noteContent); err != nil {
-			return nil
+			return failure(path, err)
 		}
 
 		if _, err := s.Create(noteContent.Title, noteContent.Content); err != nil {
-			return nil
+			return failure(path, err)
 		}
 		importedCount++
 		return nil
 	})
-	return importedCount
+	if failed > 0 {
+		err = fmt.Errorf("共 %d 项，已导入 %d 篇，失败 %d 项：%s", importedCount+failed, importedCount, failed, strings.Join(reasons, "; "))
+	}
+	return importedCount, matched, err
 }
 
 func (s *Service) extractZip(zipPath, destDir string) error {

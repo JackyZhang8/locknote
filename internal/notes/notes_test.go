@@ -9,8 +9,29 @@ import (
 	"testing"
 	"time"
 
+	"locknote/internal/backup"
 	"locknote/internal/database"
 )
+
+func TestPartialImportReportsCorruptNote(t *testing.T) {
+	source := newTestNotesService(t)
+	const display = "ABCDEFGHJKMNPQRS"
+	source.SetMasterKey(source.crypto.DeriveDataKeyV2(display))
+	if _, err := source.Create("valid", "body"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source.dataDir, "notes", "broken.enc"), []byte("bad"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "test.zip")
+	if err := backup.NewService(source.dataDir).CreateBackup(archive); err != nil {
+		t.Fatal(err)
+	}
+	count, err := newTestNotesService(t).ImportFromBackup(archive, display)
+	if count != 1 || err == nil || !strings.Contains(err.Error(), "broken.enc") {
+		t.Fatalf("imported %d: %v", count, err)
+	}
+}
 
 func newTestNotesService(t *testing.T) *Service {
 	t.Helper()

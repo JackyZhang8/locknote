@@ -105,6 +105,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
         setMessage({ type: 'success', text: formatMessage(t.backup.importedCount, { count }) });
       }
     } catch (error) {
+      await App.ListNotes().then(notes => setNotes(notes || [])).catch(console.error);
       setMessage({ type: 'error', text: `${t.backup.importFailed}：${String(error)}` });
     } finally {
       setLoading(null);
