@@ -18,7 +18,7 @@ type AttachmentMeta struct {
 	ReferenceCount int
 }
 
-func (d *DB) ensureAttachmentSchema() error {
+func (d *migration) ensureAttachmentSchema() error {
 	schema := `
 	CREATE TABLE IF NOT EXISTS attachments (
 		id TEXT PRIMARY KEY,
@@ -62,7 +62,7 @@ func (d *DB) ensureAttachmentSchema() error {
 	return err
 }
 
-func (d *DB) ensureAttachmentFavoriteColumn() error {
+func (d *migration) ensureAttachmentFavoriteColumn() error {
 	var count int
 	if err := d.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('attachments') WHERE name='favorite'`).Scan(&count); err != nil {
 		return err
@@ -74,7 +74,7 @@ func (d *DB) ensureAttachmentFavoriteColumn() error {
 	return nil
 }
 
-func (d *DB) ensureAttachmentDeletedAtColumn() error {
+func (d *migration) ensureAttachmentDeletedAtColumn() error {
 	var count int
 	if err := d.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('attachments') WHERE name='deleted_at'`).Scan(&count); err != nil {
 		return err

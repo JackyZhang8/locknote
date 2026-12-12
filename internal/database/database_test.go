@@ -1,9 +1,56 @@
 package database
 
 import (
+	"database/sql"
 	"path/filepath"
 	"testing"
 )
+
+func TestUpgradePreservesPreviousSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "locknote.db")
+	old, err := sql.Open(sqliteDriverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(`CREATE TABLE legacy(value TEXT); INSERT INTO legacy VALUES('saved'); PRAGMA user_version=1`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	upgraded, err := New(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer upgraded.Close()
+	matches, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "migration-snapshots", "*.db"))
+	if len(matches) != 1 {
+		t.Fatalf("missing snapshot: %v", matches)
+	}
+	snapshot, err := sql.Open(sqliteDriverName, matches[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer snapshot.Close()
+	var value string
+	if err := snapshot.QueryRow("SELECT value FROM legacy").Scan(&value); err != nil || value != "saved" {
+		t.Fatal(value, err)
+	}
+}
+
+func TestRejectFutureSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "locknote.db")
+	raw, err := sql.Open(sqliteDriverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.Exec("PRAGMA user_version=9999"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	if opened, err := New(path); err == nil {
+		opened.Close()
+		t.Fatal("downgraded future schema")
+	}
+}
 
 func TestMigrateIsIdempotentAndSetsSchemaVersion(t *testing.T) {
 	db, err := New(filepath.Join(t.TempDir(), "locknote.db"))

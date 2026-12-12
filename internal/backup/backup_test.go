@@ -69,7 +69,7 @@ func writeTestZip(t *testing.T, path string, entries []zipTestEntry) {
 
 func TestCreateBackupExcludesSensitiveFilesAndRestoreSnapshots(t *testing.T) {
 	dataDir := t.TempDir()
-	for _, name := range []string{"locknote.db", "data_key_verifier", "notes/note.enc", "restore-snapshots/123/notes/old.enc"} {
+	for _, name := range []string{"locknote.db", "data_key_verifier", "notes/note.enc", "restore-snapshots/123/notes/old.enc", "migration-snapshots/old.db"} {
 		path := filepath.Join(dataDir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)

@@ -65,7 +65,8 @@ func skippedBackupPath(name string) bool {
 	if sensitiveFiles[filepath.Base(name)] {
 		return true
 	}
-	return name == "restore-snapshots" || strings.HasPrefix(name, "restore-snapshots/")
+	root, _, _ := strings.Cut(name, "/")
+	return root == "restore-snapshots" || root == "migration-snapshots"
 }
 
 func safeZipDestination(root, name string) (string, string, bool) {
@@ -237,7 +238,7 @@ func (s *Service) CreateBackup(outputPath string) error {
 			return err
 		}
 		if info.IsDir() {
-			if relPath == "restore-snapshots" {
+			if skippedBackupPath(relPath) {
 				return filepath.SkipDir
 			}
 			return nil

@@ -7,11 +7,13 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 func parseSQLiteTime(v any) (time.Time, error) {
 	switch t := v.(type) {
@@ -143,6 +145,15 @@ func New(dbPath string) (*DB, error) {
 
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
+	var version int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if version > schemaVersion {
+		db.Close()
+		return nil, fmt.Errorf("数据库版本 %d 高于当前支持的版本 %d，请升级应用", version, schemaVersion)
+	}
 
 	if _, err := db.Exec(`PRAGMA busy_timeout = 5000;`); err != nil {
 		_ = db.Close()
@@ -162,7 +173,14 @@ func New(dbPath string) (*DB, error) {
 	}
 
 	d := &DB{db: db}
+	if version < schemaVersion {
+		if err := d.snapshotBeforeUpgrade(dbPath, version); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
 	if err := d.migrate(); err != nil {
+		db.Close()
 		return nil, err
 	}
 
@@ -173,7 +191,40 @@ func (d *DB) Close() error {
 	return d.db.Close()
 }
 
+func (d *DB) snapshotBeforeUpgrade(path string, version int) error {
+	var tables int
+	if err := d.db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type='table'`).Scan(&tables); err != nil {
+		return err
+	}
+	if tables == 0 {
+		return nil
+	}
+	dir := filepath.Join(filepath.Dir(path), "migration-snapshots")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	target := filepath.Join(dir, fmt.Sprintf("%s-v%d-%d.db", filepath.Base(path), version, time.Now().UnixNano()))
+	if _, err := d.db.Exec(`VACUUM INTO ?`, target); err != nil {
+		return fmt.Errorf("升级前备份失败: %w", err)
+	}
+	return os.Chmod(target, 0600)
+}
+
+type migration struct{ db *sql.Tx }
+
 func (d *DB) migrate() error {
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := (&migration{db: tx}).apply(); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (d *migration) apply() error {
 	schema := `
 	CREATE TABLE IF NOT EXISTS master_password (
 		id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -276,7 +327,7 @@ func (d *DB) migrate() error {
 	return err
 }
 
-func (d *DB) hasColumn(table, name string) (bool, error) {
+func (d *migration) hasColumn(table, name string) (bool, error) {
 	var count int
 	query := fmt.Sprintf(`SELECT COUNT(*) FROM pragma_table_info('%s') WHERE name = ?`, table)
 	if err := d.db.QueryRow(query, name).Scan(&count); err != nil {
@@ -285,7 +336,7 @@ func (d *DB) hasColumn(table, name string) (bool, error) {
 	return count > 0, nil
 }
 
-func (d *DB) ensureColumn(table, name, statement string) error {
+func (d *migration) ensureColumn(table, name, statement string) error {
 	exists, err := d.hasColumn(table, name)
 	if err != nil {
 		return err
@@ -297,7 +348,7 @@ func (d *DB) ensureColumn(table, name, statement string) error {
 	return err
 }
 
-func (d *DB) addNotebookIdColumn() error {
+func (d *migration) addNotebookIdColumn() error {
 	for _, migration := range []struct {
 		table, name, statement string
 	}{

@@ -25,7 +25,7 @@ type TodoSubtaskMeta struct {
 	CompletedAt    *time.Time
 }
 
-func (d *DB) ensureTodoSchema() error {
+func (d *migration) ensureTodoSchema() error {
 	schema := `
 	CREATE TABLE IF NOT EXISTS todo_projects (
 		id TEXT PRIMARY KEY,
