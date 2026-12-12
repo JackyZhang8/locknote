@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Check, Copy, Heart, Image as ImageIcon, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Check, Copy, Heart, Image as ImageIcon, Link2Off, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { flushEditor } from '../editorFlush';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
 import { filterFavoriteImages, getImageGridColumnCount, toImageRows } from '../imageGrid';
@@ -168,7 +169,23 @@ export function ImageManager() {
   const [previewAttachment, setPreviewAttachment] = useState<attachments.Attachment | null>(null);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [message, setMessage] = useState('');
-  const visibleItems = useMemo(() => filterFavoriteImages(items, showFavoritesOnly), [items, showFavoritesOnly]);
+  const [unused, setUnused] = useState<Set<string> | null>(null);
+  const visibleItems = useMemo(() => unused ? items.filter(item => unused.has(item.id)) : filterFavoriteImages(items, showFavoritesOnly), [items, showFavoritesOnly, unused]);
+  const toggleUnused = async () => {
+    if (unused) return setUnused(null);
+    setLoading(true);
+    setMessage('');
+    try {
+      await flushEditor();
+      const result = await App.UnusedImages();
+      setUnused(new Set(result));
+      setShowFavoritesOnly(false);
+    } catch (error) {
+      setMessage(`${t.common.error}: ${String(error)}`);
+    } finally {
+      setLoading(false);
+    }
+  };
   const columnCount = getImageGridColumnCount(containerWidth);
   const rows = useMemo(() => toImageRows(visibleItems, columnCount), [columnCount, visibleItems]);
   const previewDataURL = previewAttachment ? previews[previewAttachment.id] : '';
@@ -183,6 +200,7 @@ export function ImageManager() {
     setLoading(true);
     try {
       const nextItems = await App.ListAttachments();
+      setUnused(null);
       setItems(nextItems || []);
     } finally {
       setLoading(false);
@@ -346,7 +364,17 @@ export function ImageManager() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowFavoritesOnly((current) => !current)}
+              onClick={toggleUnused}
+              disabled={loading || importing}
+              aria-pressed={!!unused}
+              title={t.attachments.unused}
+              aria-label={t.attachments.unused}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border text-gray-500 hover:bg-gray-50 aria-pressed:bg-primary-100 aria-pressed:text-accent disabled:opacity-50"
+            >
+              <Link2Off size={16} />
+            </button>
+            <button type="button" disabled={loading}
+              onClick={() => { setUnused(null); setShowFavoritesOnly((current) => !current); }}
               className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
                 showFavoritesOnly
                   ? 'border-red-100 bg-red-50 text-red-500 hover:bg-red-100'
@@ -413,7 +441,7 @@ export function ImageManager() {
         ) : visibleItems.length === 0 ? (
           <div className="flex h-64 flex-col items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-400">
             <Heart className="mb-3 h-10 w-10 opacity-60" />
-            <div>{t.attachments.favoritesEmpty}</div>
+            <div>{unused ? t.attachments.unusedEmpty : t.attachments.favoritesEmpty}</div>
           </div>
         ) : (
           <div className="relative w-full" style={{ height: `${rowVirtualizer.getTotalSize()}px` }}>

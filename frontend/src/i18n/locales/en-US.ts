@@ -248,6 +248,8 @@ export const enUS: Translations = {
   },
 
   attachments: {
+    unused: 'Filter unreferenced images',
+    unusedEmpty: 'No unreferenced images found',
     title: 'Image Manager',
     subtitle: 'Manage images encrypted in the local library',
     add: 'Add Images',

@@ -248,6 +248,8 @@ export const zhTW: Translations = {
   },
 
   attachments: {
+    unused: '篩選未引用圖片',
+    unusedEmpty: '未發現未引用的圖片',
     title: '圖片管理',
     subtitle: '管理已加密儲存到本機的圖片',
     add: '新增圖片',

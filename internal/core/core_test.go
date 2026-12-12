@@ -8,6 +8,45 @@ import (
 	"testing"
 )
 
+func TestUnusedImagesProtectHistoryAndDrafts(t *testing.T) {
+	vault := newTestCore(t)
+	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for range 3 {
+		image, err := vault.Attachments().CreateImageFromDataURL("", "sample.png", testImageURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, image.ID)
+	}
+	note, err := vault.Notes().Create("sample", "locknote-attachment://"+ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vault.Notes().Update(note.ID, "sample", "changed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.Notes().SaveDraft(note.ID, "sample", "locknote-attachment://"+ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	unused, err := vault.Notes().UnusedImages()
+	if err != nil || len(unused) != 1 || unused[0] != ids[2] {
+		t.Fatal(unused, err)
+	}
+	meta, err := vault.db.GetNote(note.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(vault.dataDir, meta.CipherPath)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vault.Notes().UnusedImages(); err == nil {
+		t.Fatal("accepted an incomplete reference scan")
+	}
+}
+
 func TestBackupRejectsMissingOrSubstitutedContent(t *testing.T) {
 	vault := newTestCore(t)
 	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {

@@ -246,6 +246,8 @@ export const zhCN = {
   },
 
   attachments: {
+    unused: '筛选未引用图片',
+    unusedEmpty: '未发现未引用的图片',
     title: '图片管理',
     subtitle: '管理已加密保存到本地的图片',
     add: '添加图片',

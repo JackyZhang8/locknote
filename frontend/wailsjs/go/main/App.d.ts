@@ -25,6 +25,8 @@ export function ConfirmClose():Promise<void>;
 
 export function CheckHealth():Promise<{databaseOK:boolean;notes:number;history:number;images:number;missing:number;damaged:number;brokenLinks:number}>;
 
+export function UnusedImages():Promise<Array<string>>;
+
 export function CreateBackup():Promise<string>;
 
 export function CreateImageFromDataURL(arg1:string,arg2:string,arg3:string):Promise<attachments.Attachment>;

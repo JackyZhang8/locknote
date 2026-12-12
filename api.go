@@ -429,6 +429,15 @@ func (a *App) UpdateSettings(autoLockMinutes int, lockOnMinimize, lockOnSleep bo
 	return c.UpdateSettings(settings)
 }
 
+func (a *App) UnusedImages() ([]string, error) {
+	core, err := a.coreOrErr()
+	if err != nil {
+		return nil, err
+	}
+	a.UpdateActivity()
+	return core.Notes().UnusedImages()
+}
+
 func (a *App) CheckHealth() (notes.HealthReport, error) {
 	core, err := a.coreOrErr()
 	if err != nil {

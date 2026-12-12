@@ -24,6 +24,47 @@ type HealthReport struct {
 func (s *Service) CheckHealth() (HealthReport, error) {
 	s.db.Files.RLock()
 	defer s.db.Files.RUnlock()
+	return s.scanHealth(make(map[string]bool))
+}
+
+func collectLinks(links map[string]bool, content string) {
+	for _, uri := range attachmentURI.FindAllString(content, -1) {
+		links[strings.TrimPrefix(uri, attachmentPrefix)] = true
+	}
+}
+
+func (s *Service) UnusedImages() ([]string, error) {
+	s.db.Files.RLock()
+	defer s.db.Files.RUnlock()
+	links := make(map[string]bool)
+	report, err := s.scanHealth(links)
+	if err != nil {
+		return nil, err
+	}
+	if !report.DatabaseOK || report.Missing+report.Damaged > 0 {
+		return nil, errors.New("无法完整检查图片引用，请先检查数据健康状况")
+	}
+	drafts, err := s.ListDrafts()
+	if err != nil {
+		return nil, err
+	}
+	for _, draft := range drafts {
+		collectLinks(links, draft.Content)
+	}
+	items, err := s.db.ListAttachments()
+	if err != nil {
+		return nil, err
+	}
+	unused := make([]string, 0)
+	for _, item := range items {
+		if !links[item.ID] && item.ReferenceCount == 0 {
+			unused = append(unused, item.ID)
+		}
+	}
+	return unused, nil
+}
+
+func (s *Service) scanHealth(links map[string]bool) (HealthReport, error) {
 	var report HealthReport
 	key, err := s.getMasterKey()
 	if err != nil {
@@ -34,7 +75,6 @@ func (s *Service) CheckHealth() (HealthReport, error) {
 	if err != nil {
 		return report, err
 	}
-	links := make(map[string]bool)
 	images := make(map[string]bool)
 	err = s.db.VisitContent(func(kind, id, path, digest string) error {
 		s.mu.RLock()
@@ -82,9 +122,7 @@ func (s *Service) CheckHealth() (HealthReport, error) {
 			report.Damaged++
 			return nil
 		}
-		for _, uri := range attachmentURI.FindAllString(content.Content, -1) {
-			links[strings.TrimPrefix(uri, attachmentPrefix)] = true
-		}
+		collectLinks(links, content.Content)
 		return nil
 	})
 	if err != nil {

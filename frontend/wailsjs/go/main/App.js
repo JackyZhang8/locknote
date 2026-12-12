@@ -30,6 +30,10 @@ export function ConfirmClose() {
   return window['go']['main']['App']['ConfirmClose']();
 }
 
+export function UnusedImages() {
+  return window['go']['main']['App']['UnusedImages']();
+}
+
 export function CheckHealth() {
   return window['go']['main']['App']['CheckHealth']();
 }
