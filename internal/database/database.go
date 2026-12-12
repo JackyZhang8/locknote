@@ -234,6 +234,7 @@ func (d *DB) migrate() error {
 func (d *migration) apply() error {
 	schema := `
 	CREATE TABLE IF NOT EXISTS file_undo(path TEXT PRIMARY KEY, original BLOB);
+	CREATE TABLE IF NOT EXISTS restore_undo(path TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
 	CREATE TABLE IF NOT EXISTS master_password (
 		id INTEGER PRIMARY KEY CHECK (id = 1),
 		salt BLOB NOT NULL,

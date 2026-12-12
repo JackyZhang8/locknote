@@ -7,6 +7,7 @@ import (
 	"locknote/internal/fsutil"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -27,6 +28,9 @@ func (d *DB) filePath(name string) (string, error) {
 }
 
 func (d *DB) RecoverFiles() error {
+	if err := d.RecoverRestore(); err != nil {
+		return err
+	}
 	rows, err := d.db.Query(`SELECT path,original FROM file_undo`)
 	if err != nil {
 		return err
@@ -57,6 +61,57 @@ func (d *DB) RecoverFiles() error {
 	}
 	if pending {
 		_, err = d.db.Exec(`DELETE FROM file_undo`)
+	}
+	return err
+}
+
+func (d *DB) RecordRestore(path, snapshot string) error {
+	if _, err := d.filePath(path); err != nil {
+		return err
+	}
+	_, err := d.db.Exec(`INSERT INTO restore_undo(path,snapshot) VALUES(?,?)`, path, snapshot)
+	return err
+}
+
+func (d *DB) RecoverRestore() error {
+	rows, err := d.db.Query(`SELECT path,snapshot FROM restore_undo`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	pending := false
+	for rows.Next() {
+		pending = true
+		var name, snapshot string
+		if err := rows.Scan(&name, &snapshot); err != nil {
+			return err
+		}
+		path, err := d.filePath(name)
+		if err != nil {
+			return err
+		}
+		if snapshot == "" {
+			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+			continue
+		}
+		if _, err := strconv.ParseInt(snapshot, 10, 64); err != nil {
+			return err
+		}
+		data, err := os.ReadFile(filepath.Join(d.root, "restore-snapshots", snapshot, name))
+		if err != nil {
+			return err
+		}
+		if err := fsutil.WriteFileAtomic(path, data, 0600); err != nil {
+			return err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if pending {
+		_, err = d.db.Exec(`DELETE FROM restore_undo`)
 	}
 	return err
 }

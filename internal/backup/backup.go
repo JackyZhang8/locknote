@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"locknote/internal/crypto"
+	"locknote/internal/database"
 	"locknote/internal/fsutil"
 	"os"
 	"path/filepath"
@@ -43,6 +44,7 @@ var (
 type Service struct {
 	dataDir string
 	index   Index
+	db      *database.DB
 }
 
 type Index interface {
@@ -52,8 +54,8 @@ type Index interface {
 
 const indexName = "backup-index.enc"
 
-func NewIndexedService(dataDir string, index Index) *Service {
-	return &Service{dataDir: dataDir, index: index}
+func NewIndexedService(dataDir string, index Index, db *database.DB) *Service {
+	return &Service{dataDir: dataDir, index: index, db: db}
 }
 
 func NewService(dataDir string) *Service {
@@ -305,6 +307,13 @@ func finishRollback(dir string, cause, rollbackErr error) error {
 }
 
 func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service, key []byte) error {
+	if s.db != nil {
+		s.db.Files.Lock()
+		defer s.db.Files.Unlock()
+		if err := s.db.RecoverFiles(); err != nil {
+			return err
+		}
+	}
 	if key == nil {
 		return errors.New("请先解锁")
 	}
@@ -358,6 +367,12 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 	snapshots := make(map[string]string)
 	newFiles := make(map[string]bool)
 	rollback := func(cause error) error {
+		if s.db != nil {
+			if err := s.db.RecoverRestore(); err != nil {
+				return errors.Join(cause, fmt.Errorf("回滚失败，已保留快照 %s，重启后重试: %w", snapshotDir, err))
+			}
+			return finishRollback(snapshotDir, cause, nil)
+		}
 		var rollbackErr error
 		for i := len(applied) - 1; i >= 0; i-- {
 			destination := applied[i]
@@ -411,6 +426,9 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 				return err
 			}
 			_, copyErr := io.Copy(snapshot, source)
+			if copyErr == nil {
+				copyErr = snapshot.Sync()
+			}
 			sourceCloseErr := source.Close()
 			snapshotCloseErr := snapshot.Close()
 			if copyErr != nil {
@@ -427,6 +445,15 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 			newFiles[destination] = true
 		} else {
 			return err
+		}
+		if s.db != nil {
+			snapshot := ""
+			if !newFiles[destination] {
+				snapshot = filepath.Base(snapshotDir)
+			}
+			if err := s.db.RecordRestore(relPath, snapshot); err != nil {
+				return err
+			}
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {

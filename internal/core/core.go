@@ -108,7 +108,7 @@ func New(dataDir string) (*Core, error) {
 		lastActivity:      time.Now(),
 	}
 
-	c.backupService = backup.NewIndexedService(dataDir, c.noteService)
+	c.backupService = backup.NewIndexedService(dataDir, c.noteService, db)
 	return c, nil
 }
 

@@ -7,6 +7,39 @@ import (
 	"testing"
 )
 
+func TestReopenUndoesInterruptedRestore(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "locknote.db")
+	db, err := New(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{"restore-snapshots/123/notes/old.enc": "before", "notes/old.enc": "after", "notes/new.enc": "new"} {
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.db.Exec(`INSERT INTO restore_undo(path,snapshot) VALUES ('notes/old.enc','123'),('notes/new.enc','')`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	reopened, err := New(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if data, err := os.ReadFile(filepath.Join(dir, "notes/old.enc")); err != nil || string(data) != "before" {
+		t.Fatal(string(data), err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "notes/new.enc")); !os.IsNotExist(err) {
+		t.Fatal("uncommitted note survived")
+	}
+}
+
 func TestReopenUndoesInterruptedWrite(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "locknote.db")

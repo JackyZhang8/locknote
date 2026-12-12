@@ -49,5 +49,8 @@ func (d *DB) RestoreIndex(index BackupIndex) error {
 			}
 		}
 	}
+	if _, err := tx.Exec(`DELETE FROM restore_undo`); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
