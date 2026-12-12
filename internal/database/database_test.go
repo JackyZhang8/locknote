@@ -3,9 +3,87 @@ package database
 import (
 	"database/sql"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
+
+func TestCrashDuringFileChange(t *testing.T) {
+	if os.Getenv("LOCKNOTE_CRASH_TEST") == "1" {
+		db, err := New("locknote.db")
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = db.ChangeFiles(map[string][]byte{"notes/test.enc": []byte("before")}, func() error {
+			if err := os.WriteFile("notes/test.enc", []byte("after"), 0600); err != nil {
+				return err
+			}
+			os.Exit(42)
+			return nil
+		})
+		t.Fatalf("child did not interrupt write: %v", err)
+	}
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "notes"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "notes", "test.enc")
+	if err := os.WriteFile(file, []byte("before"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := exec.Command(executable, "-test.run=^TestCrashDuringFileChange$")
+	child.Dir = dir
+	child.Env = append(os.Environ(), "LOCKNOTE_CRASH_TEST=1")
+	output, err := child.CombinedOutput()
+	if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 42 {
+		t.Fatalf("unexpected exit: %v %s", err, output)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "after" {
+		t.Fatal("fault did not reach file replacement", err)
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		db, err := New(filepath.Join(dir, "locknote.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(file); err != nil || string(data) != "before" {
+			t.Fatalf("reopen %d: %q %v", attempt, data, err)
+		}
+	}
+}
+
+func TestFailedMigrationRollsBackSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	raw, err := sql.Open(sqliteDriverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	if _, err := raw.Exec(`CREATE TABLE notes(id TEXT PRIMARY KEY); PRAGMA user_version=1`); err != nil {
+		t.Fatal(err)
+	}
+	if opened, err := New(path); err == nil {
+		opened.Close()
+		t.Fatal("expected incompatible legacy table to fail migration")
+	}
+	var count, version int
+	if err := raw.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name='master_password'`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 || version != 1 {
+		t.Fatalf("partial migration: count=%d version=%d", count, version)
+	}
+}
 
 func TestReopenUndoesInterruptedRestore(t *testing.T) {
 	dir := t.TempDir()

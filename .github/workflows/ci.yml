@@ -38,7 +38,10 @@ jobs:
         run: go vet ./internal/... .
 
       - name: Go tests
-        run: go test ./internal/... .
+        run: go test ./...
+
+      - name: Go race detection
+        run: go test -race ./...
 
       - name: TypeScript check
         working-directory: frontend

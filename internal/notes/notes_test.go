@@ -6,12 +6,51 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"locknote/internal/backup"
 	"locknote/internal/database"
 )
+
+func TestConcurrentSearchSaveAndLock(t *testing.T) {
+	service := newTestNotesService(t)
+	note, err := service.Create("saved", "content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := bytes.Repeat([]byte{6}, 32)
+	var workers sync.WaitGroup
+	start := make(chan struct{})
+	for _, operation := range []func() error{
+		func() error { _, err := service.Search("content"); return err },
+		func() error { _, err := service.Update(note.ID, "saved", "content"); return err },
+		func() error { service.SetMasterKey(nil); service.SetMasterKey(key); return nil },
+	} {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			<-start
+			for attempt := 0; attempt < 20; attempt++ {
+				if err := operation(); err != nil && err.Error() != "not unlocked" {
+					t.Error(err)
+					return
+				}
+			}
+		}()
+	}
+	close(start)
+	workers.Wait()
+	service.SetMasterKey(nil)
+	if len(service.contentCache) != 0 {
+		t.Fatal("locked cache contains plaintext")
+	}
+	service.SetMasterKey(key)
+	if saved, err := service.Get(note.ID); err != nil || saved.Content != "content" {
+		t.Fatal("unreadable saved note", err)
+	}
+}
 
 func TestEncryptedDraftRecovery(t *testing.T) {
 	service := newTestNotesService(t)
