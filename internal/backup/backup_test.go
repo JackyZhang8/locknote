@@ -15,6 +15,19 @@ type zipTestEntry struct {
 	data []byte
 }
 
+func TestFailedBackupPreservesPreviousArchive(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "previous.zip")
+	if err := os.WriteFile(target, []byte("previous"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewService(filepath.Join(t.TempDir(), "missing")).CreateBackup(target); err == nil {
+		t.Fatal("expected walk failure")
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "previous" {
+		t.Fatalf("previous archive lost: %q %v", data, err)
+	}
+}
+
 func writeTestZip(t *testing.T, path string, entries []zipTestEntry) {
 	t.Helper()
 	file, err := os.Create(path)

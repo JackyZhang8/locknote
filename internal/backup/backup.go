@@ -202,14 +202,18 @@ func (s *Service) pruneRestoreSnapshots(keep int) {
 }
 
 func (s *Service) CreateBackup(outputPath string) error {
-	zipFile, err := os.Create(outputPath)
+	zipFile, err := os.CreateTemp(filepath.Dir(outputPath), ".locknote-backup-*")
 	if err != nil {
 		return err
 	}
-	defer zipFile.Close()
+	defer os.Remove(zipFile.Name())
+	previous, _ := os.Stat(outputPath)
+	temporary, err := zipFile.Stat()
+	if err != nil {
+		return errors.Join(err, zipFile.Close())
+	}
 
 	zipWriter := zip.NewWriter(zipFile)
-	defer zipWriter.Close()
 
 	err = filepath.Walk(s.dataDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -226,7 +230,7 @@ func (s *Service) CreateBackup(outputPath string) error {
 			}
 			return nil
 		}
-		if skippedBackupPath(relPath) {
+		if skippedBackupPath(relPath) || os.SameFile(info, temporary) || (previous != nil && os.SameFile(info, previous)) {
 			return nil
 		}
 
@@ -255,7 +259,13 @@ func (s *Service) CreateBackup(outputPath string) error {
 		return closeErr
 	})
 
-	return err
+	if err = errors.Join(err, zipWriter.Close()); err == nil {
+		err = zipFile.Sync()
+	}
+	if err = errors.Join(err, zipFile.Close()); err != nil {
+		return err
+	}
+	return fsutil.Commit(zipFile.Name(), outputPath)
 }
 
 func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service, key []byte) error {
