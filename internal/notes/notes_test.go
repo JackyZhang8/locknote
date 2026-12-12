@@ -222,10 +222,14 @@ func TestConditionalSavePreservesNewerContent(t *testing.T) {
 
 func TestRecoverDraftWithDamagedSibling(t *testing.T) {
 	service := newTestNotesService(t)
-	if err := service.db.SaveDraft("broken", "one", []byte("invalid")); err != nil {
+	note, err := service.Create("original", "saved")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := service.SaveDraft("two", "title", "survived"); err != nil {
+	if err := service.db.SaveDraft("broken", note.ID, []byte("invalid")); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.SaveDraft(note.ID, "title", "survived"); err != nil {
 		t.Fatal(err)
 	}
 	ids, err := service.DraftIDs()
