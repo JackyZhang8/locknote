@@ -327,6 +327,7 @@ export const enUS: Translations = {
 
   // Backup
   backup: {
+    processed: 'Files processed: {count}',
     diagnostics: 'Maintenance log for this session (last 50 events)',
     dailyLabel: 'Automatic backup',
     daily: 'Back up daily while unlocked. Keep 7 copies in auto-backups under the data directory.',

@@ -476,13 +476,23 @@ func (a *App) RunAutomaticBackup() error {
 	return err
 }
 
+func (a *App) maintenanceProgress(action string) func(int) {
+	var last time.Time
+	return func(done int) {
+		if time.Since(last) >= 150*time.Millisecond {
+			last = time.Now()
+			runtime.EventsEmit(a.ctx, "maintenance:progress", action, done)
+		}
+	}
+}
+
 func (a *App) CheckHealth() (notes.HealthReport, error) {
 	core, err := a.coreOrErr()
 	if err != nil {
 		return notes.HealthReport{}, err
 	}
 	a.UpdateActivity()
-	report, err := core.Notes().CheckHealth()
+	report, err := core.Notes().CheckHealthWithProgress(a.maintenanceProgress("health"))
 	a.diagnostics.record("health", err == nil && report.DatabaseOK && report.Missing+report.Damaged+report.BrokenLinks == 0)
 	return report, err
 }
@@ -509,7 +519,7 @@ func (a *App) CreateBackup() (string, error) {
 		return "", nil
 	}
 
-	err = c.Backup().CreateBackup(savePath)
+	err = c.Backup().CreateBackupWithProgress(savePath, a.maintenanceProgress("backup"))
 	a.diagnostics.record("createBackup", err == nil)
 	if err != nil {
 		return "", err

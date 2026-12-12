@@ -57,7 +57,7 @@ func (service *Service) CreateDaily(now time.Time) (bool, error) {
 	if err != nil || count == 0 {
 		return false, err
 	}
-	if err := service.createBackup(filepath.Join(dir, today), dailyMarker); err != nil {
+	if err := service.createBackup(filepath.Join(dir, today), dailyMarker, nil); err != nil {
 		return false, err
 	}
 	for len(previous) > 6 {

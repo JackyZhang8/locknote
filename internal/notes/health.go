@@ -28,9 +28,13 @@ type HealthReport struct {
 }
 
 func (s *Service) CheckHealth() (HealthReport, error) {
+	return s.CheckHealthWithProgress(nil)
+}
+
+func (s *Service) CheckHealthWithProgress(progress func(int)) (HealthReport, error) {
 	s.db.Files.RLock()
 	defer s.db.Files.RUnlock()
-	return s.scanHealth(make(map[string]bool))
+	return s.scanHealth(make(map[string]bool), progress)
 }
 
 func collectLinks(links map[string]bool, content string) {
@@ -43,7 +47,7 @@ func (s *Service) UnusedImages() ([]string, error) {
 	s.db.Files.RLock()
 	defer s.db.Files.RUnlock()
 	links := make(map[string]bool)
-	report, err := s.scanHealth(links)
+	report, err := s.scanHealth(links, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +74,7 @@ func (s *Service) UnusedImages() ([]string, error) {
 	return unused, nil
 }
 
-func (s *Service) scanHealth(links map[string]bool) (HealthReport, error) {
+func (s *Service) scanHealth(links map[string]bool, progress func(int)) (HealthReport, error) {
 	var report HealthReport
 	key, err := s.getMasterKey()
 	if err != nil {
@@ -99,6 +103,9 @@ func (s *Service) scanHealth(links map[string]bool) (HealthReport, error) {
 			report.History++
 		default:
 			report.Notes++
+		}
+		if progress != nil {
+			defer progress(report.Images + report.Notes + report.History)
 		}
 		if !filepath.IsLocal(path) {
 			report.Damaged++

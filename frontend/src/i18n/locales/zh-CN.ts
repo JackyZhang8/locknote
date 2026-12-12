@@ -325,6 +325,7 @@ export const zhCN = {
 
   // 备份
   backup: {
+    processed: '已处理 {count} 个文件',
     diagnostics: '本次运行的维护记录（最近 50 条）',
     dailyLabel: '自动备份',
     daily: '解锁后每天自动备份至数据目录下的 auto-backups，保留最近 7 份',

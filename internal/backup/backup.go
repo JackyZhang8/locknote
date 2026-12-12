@@ -218,10 +218,14 @@ func (s *Service) pruneRestoreSnapshots(keep int) {
 }
 
 func (s *Service) CreateBackup(outputPath string) error {
-	return s.createBackup(outputPath, "")
+	return s.CreateBackupWithProgress(outputPath, nil)
 }
 
-func (s *Service) createBackup(outputPath, marker string) error {
+func (s *Service) CreateBackupWithProgress(outputPath string, progress func(int)) error {
+	return s.createBackup(outputPath, "", progress)
+}
+
+func (s *Service) createBackup(outputPath, marker string, progress func(int)) error {
 	if s.db != nil {
 		s.db.Files.Lock()
 		defer s.db.Files.Unlock()
@@ -301,6 +305,9 @@ func (s *Service) createBackup(outputPath, marker string) error {
 			return fmt.Errorf("备份期间文件发生变化: %s", relPath)
 		}
 		digests[header.Name] = fmt.Sprintf("%x", hash.Sum(nil))
+		if progress != nil && closeErr == nil {
+			progress(len(digests))
+		}
 		return closeErr
 	})
 

@@ -8,6 +8,32 @@ import (
 	"testing"
 )
 
+func TestMaintenanceProgress(t *testing.T) {
+	vault := newTestCore(t)
+	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if _, err := vault.Notes().Create("sample", "body"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := 0
+	progress := func(done int) {
+		count++
+		if done != count {
+			t.Fatal(done, count)
+		}
+	}
+	if err := vault.Backup().CreateBackupWithProgress(filepath.Join(t.TempDir(), "test.zip"), progress); err != nil || count != 3 {
+		t.Fatal(err, count)
+	}
+	count = 0
+	if _, err := vault.Notes().CheckHealthWithProgress(progress); err != nil || count != 3 {
+		t.Fatal(err, count)
+	}
+}
+
 func TestUnusedImagesProtectHistoryAndDrafts(t *testing.T) {
 	vault := newTestCore(t)
 	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {

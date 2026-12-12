@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { flushEditor } from '../editorFlush';
 import { formatMessage, useI18n } from '../i18n';
 import * as App from '../../wailsjs/go/main/App';
+import { EventsOn } from '../../wailsjs/runtime/runtime';
 
 interface BackupViewProps {
   embedded?: boolean;
@@ -13,6 +14,14 @@ export function BackupView({ embedded = false }: BackupViewProps) {
   const { setNotes } = useStore();
   const { t } = useI18n();
   const [loading, setLoading] = useState<string | null>(null);
+  const [processed, setProcessed] = useState(0);
+  useEffect(() => {
+    setProcessed(0);
+    if (loading !== 'backup' && loading !== 'health') return;
+    return EventsOn('maintenance:progress', (action: string, count: number) => {
+      if (action === loading) setProcessed(count);
+    });
+  }, [loading]);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showRestoreConfirm, setShowRestoreConfirm] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
@@ -181,6 +190,11 @@ export function BackupView({ embedded = false }: BackupViewProps) {
             <ShieldCheck size={16} />{loading === 'health' ? t.common.loading : t.backup.health}
           </button>
         </div>
+        {(loading === 'backup' || loading === 'health') && processed > 0 && (
+          <p role="status" className="mb-3 text-sm text-gray-600">
+            {formatMessage(t.backup.processed, { count: processed })}
+          </p>
+        )}
         {message && (
           <div
             role="status"

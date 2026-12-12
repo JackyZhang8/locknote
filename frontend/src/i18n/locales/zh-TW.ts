@@ -327,6 +327,7 @@ export const zhTW: Translations = {
 
   // 備份
   backup: {
+    processed: '已處理 {count} 個檔案',
     diagnostics: '本次執行的維護記錄（最近 50 筆）',
     dailyLabel: '自動備份',
     daily: '解鎖後每天自動備份至資料目錄下的 auto-backups，保留最近 7 份',
