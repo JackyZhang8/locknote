@@ -79,14 +79,22 @@ func (a *App) RecoverDraft(id string) error {
 	return core.Notes().RecoverDraft(id)
 }
 
-func (a *App) UpdateNote(id, title, content string) (*notes.Note, error) {
+func (a *App) SaveConflictCopy(id, title, content string) error {
+	vault, err := a.coreOrErr()
+	if err != nil {
+		return err
+	}
+	return vault.Notes().SaveConflictCopy(id, title, content)
+}
+
+func (a *App) UpdateNote(id, title, content, revision string) (*notes.Note, error) {
 	c, coreErr := a.coreOrErr()
 	if coreErr != nil {
 		return nil, coreErr
 	}
 
 	a.UpdateActivity()
-	return c.Notes().Update(id, title, content)
+	return c.Notes().UpdateIfCurrent(id, title, content, revision)
 }
 
 func (a *App) SetNotePinned(id string, pinned bool) error {

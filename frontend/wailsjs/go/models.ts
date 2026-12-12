@@ -125,6 +125,7 @@ export namespace notes {
 	    }
 	}
 	export class Note {
+	    revision?: string;
 	    id: string;
 	    title: string;
 	    content: string;
@@ -149,6 +150,7 @@ export namespace notes {
 	        this.pinned = source["pinned"];
 	        this.deletedAt = source["deletedAt"];
 	        this.notebookId = source["notebookId"];
+	        this.revision = source["revision"];
 	        this.tags = this.convertValues(source["tags"], Tag);
 	    }
 	

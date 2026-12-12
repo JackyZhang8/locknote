@@ -13,6 +13,20 @@ type draftContent struct {
 func (s *Service) SaveDraft(noteID, title, content string) error {
 	s.db.Files.Lock()
 	defer s.db.Files.Unlock()
+	return s.saveDraft(noteID, title, content)
+}
+
+func (s *Service) SaveConflictCopy(noteID, title, content string) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
+	if err := s.saveDraft(noteID, title, content); err != nil {
+		return err
+	}
+	_, err := s.create(title, content, s.draftSession+":"+noteID)
+	return err
+}
+
+func (s *Service) saveDraft(noteID, title, content string) error {
 	key, err := s.getMasterKey()
 	if err != nil {
 		return err

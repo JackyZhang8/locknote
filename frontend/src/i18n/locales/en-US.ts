@@ -101,6 +101,8 @@ export const enUS: Translations = {
 
   // Note Editor
   editor: {
+    saveConflict: 'The original note changed. Save your edits as a new note and keep the original?',
+    conflictPending: 'The original was not overwritten. Your edits are still pending.',
     markdownToolbar: {
       heading1: 'Heading 1',
       heading2: 'Heading 2',

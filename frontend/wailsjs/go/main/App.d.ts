@@ -178,7 +178,8 @@ export function Unlock(arg1:string):Promise<boolean>;
 
 export function UpdateActivity():Promise<void>;
 
-export function UpdateNote(arg1:string,arg2:string,arg3:string):Promise<notes.Note>;
+export function SaveConflictCopy(id:string,title:string,content:string):Promise<void>;
+export function UpdateNote(id:string,title:string,content:string,revision:string):Promise<notes.Note>;
 
 export function UpdateNotebook(arg1:string,arg2:string,arg3:string):Promise<notebooks.Notebook>;
 

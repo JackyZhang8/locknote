@@ -179,6 +179,39 @@ func TestConcurrentSearchSaveAndLock(t *testing.T) {
 	}
 }
 
+func TestConditionalSavePreservesNewerContent(t *testing.T) {
+	service := newTestNotesService(t)
+	note, err := service.Create("title", "original")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.db.SetNotePinned(note.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	latest, err := service.UpdateIfCurrent(note.ID, "title", "latest", note.Revision)
+	if err != nil || !latest.Pinned {
+		t.Fatal(latest, err)
+	}
+	if err := service.SaveDraft(note.ID, "title", "local"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.UpdateIfCurrent(note.ID, "title", "local", note.Revision); err != ErrEditConflict {
+		t.Fatal(err)
+	}
+	if current, err := service.Get(note.ID); err != nil || current.Content != "latest" || current.Revision != latest.Revision {
+		t.Fatal(current, err)
+	}
+	if err := service.SaveConflictCopy(note.ID, "title", "local"); err != nil {
+		t.Fatal(err)
+	}
+	if drafts, err := service.ListDrafts(); err != nil || len(drafts) != 0 {
+		t.Fatal(drafts, err)
+	}
+	if matches, err := service.Search("local"); err != nil || len(matches) != 1 || matches[0].ID == note.ID {
+		t.Fatal(matches, err)
+	}
+}
+
 func TestEncryptedDraftRecovery(t *testing.T) {
 	service := newTestNotesService(t)
 	note, err := service.Create("saved", "original")

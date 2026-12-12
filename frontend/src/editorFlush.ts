@@ -1,6 +1,7 @@
 type EditorFlushHandler = () => Promise<unknown>;
 
 export interface EditorDraft {
+  base?: { revision: string };
   title: string;
   content: string;
 }

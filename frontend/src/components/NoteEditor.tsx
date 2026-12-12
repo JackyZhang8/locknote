@@ -372,7 +372,7 @@ export function NoteEditor({
   const [showMarkdownToolbar, setShowMarkdownToolbar] = useState(false);
   const [showLineNumbers, setShowLineNumbers] = useState(true);
   const [contextMenu, setContextMenu] = useState<EditorContextMenu | null>(null);
-  const [draftNoteId, setDraftNoteId] = useState<string | undefined>();
+  const [draftSource, setDraftSource] = useState<notes.Note | null>(null);
   const latestDraftRef = useRef({ selectedNote, title, content });
   latestDraftRef.current = { selectedNote, title, content };
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -428,7 +428,7 @@ export function NoteEditor({
       setTitle('');
       setContent('');
     }
-    setDraftNoteId(selectedNote?.id);
+    setDraftSource(selectedNote ?? null);
   }, [selectedNote]);
 
   useEffect(() => {
@@ -654,13 +654,23 @@ export function NoteEditor({
   }, [t.common.error]);
 
   useLayoutEffect(() => {
-    if (!selectedNote || selectedNote.id !== draftNoteId) return;
+    if (!selectedNote || selectedNote !== draftSource) return;
     const pending = getEditorDraft(selectedNote.id);
     if (pending?.title === title && pending.content === content) return;
     if (!pending && title === getLimitedTitle(selectedNote.title || '') && content === selectedNote.content) return;
 
-    stageEditorSave(selectedNote.id, { title, content }, async () => {
-      const updated = await App.UpdateNote(selectedNote.id, title, content);
+    const base = pending?.base ?? { revision: selectedNote.revision ?? '' };
+    stageEditorSave(selectedNote.id, { title, content, base }, async () => {
+      let updated: notes.Note;
+      try {
+        updated = await App.UpdateNote(selectedNote.id, title, content, base.revision);
+        base.revision = updated.revision ?? '';
+      } catch (error) {
+        if (!String(error).includes('EDIT_CONFLICT')) throw error;
+        if (!window.confirm(t.editor.saveConflict)) throw new Error(t.editor.conflictPending);
+        updated = await App.GetNote(selectedNote.id);
+        await App.SaveConflictCopy(selectedNote.id, title, content);
+      }
       const current = latestDraftRef.current;
       if (mountedRef.current && current.selectedNote?.id === selectedNote.id &&
           current.title === title && current.content === content) {
@@ -681,7 +691,7 @@ export function NoteEditor({
       saveTimeoutRef.current = null;
       void saveNote();
     }, 800);
-  }, [title, content, selectedNote, draftNoteId, saveNote, updateSelectedNote, setNotes, onNotesReloaded]);
+  }, [title, content, selectedNote, draftSource, saveNote, updateSelectedNote, setNotes, onNotesReloaded, t.editor]);
 
   const handleAddTag = async (tag: tags.Tag) => {
     if (!selectedNote) return;

@@ -336,8 +336,12 @@ export function UpdateActivity() {
   return window['go']['main']['App']['UpdateActivity']();
 }
 
-export function UpdateNote(arg1, arg2, arg3) {
-  return window['go']['main']['App']['UpdateNote'](arg1, arg2, arg3);
+export function SaveConflictCopy(id, title, content) {
+  return window.go.main.App.SaveConflictCopy(id, title, content);
+}
+
+export function UpdateNote(id, title, content, revision) {
+  return window.go.main.App.UpdateNote(id, title, content, revision);
 }
 
 export function UpdateNotebook(arg1, arg2, arg3) {

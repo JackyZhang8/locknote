@@ -294,10 +294,11 @@ export function ImageManager() {
       return;
     }
 
+    await flushEditor();
     const note = await App.GetNote(selectedNoteId);
     const markdown = attachmentMarkdown(attachment);
     const prefix = note.content && !note.content.endsWith('\n') ? '\n' : '';
-    const updated = await App.UpdateNote(note.id, note.title, `${note.content}${prefix}${markdown}\n`);
+    const updated = await App.UpdateNote(note.id, note.title, `${note.content}${prefix}${markdown}\n`, note.revision ?? '');
     await App.AttachAttachmentToNote(note.id, attachment.id);
     setSelectedNoteId(note.id);
     setSelectedNote(updated);
@@ -457,7 +458,8 @@ export function ImageManager() {
                     onOpenPreview={handleOpenPreview}
                     onToggleFavorite={handleToggleFavorite}
                     onCopyMarkdown={handleCopyMarkdown}
-                    onInsertIntoNote={handleInsertIntoSelectedNote}
+                    onInsertIntoNote={item => void handleInsertIntoSelectedNote(item).catch(error =>
+                      setMessage(String(error).includes('EDIT_CONFLICT') ? t.editor.conflictPending : `${t.common.error}: ${String(error)}`))}
                     onDelete={handleRequestDelete}
                   />
                 ))}

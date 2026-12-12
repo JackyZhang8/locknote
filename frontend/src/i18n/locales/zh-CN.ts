@@ -99,6 +99,8 @@ export const zhCN = {
 
   // 笔记编辑器
   editor: {
+    saveConflict: '原笔记已更改。将当前编辑另存为新笔记，保留原笔记吗？',
+    conflictPending: '未覆盖原笔记，编辑仍待保存。',
     markdownToolbar: {
       heading1: '一级标题',
       heading2: '二级标题',

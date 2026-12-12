@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"container/list"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -68,6 +69,7 @@ var (
 )
 
 type Note struct {
+	Revision   string  `json:"revision,omitempty"`
 	ID         string  `json:"id"`
 	Title      string  `json:"title"`
 	Content    string  `json:"content"`
@@ -100,6 +102,16 @@ type Tag struct {
 type NoteContent struct {
 	Title   string `json:"title"`
 	Content string `json:"content"`
+}
+
+var ErrEditConflict = errors.New("EDIT_CONFLICT")
+
+func (content NoteContent) revision() string {
+	hash := sha256.New()
+	fmt.Fprintf(hash, "%d:", len(content.Title))
+	io.WriteString(hash, content.Title)
+	io.WriteString(hash, content.Content)
+	return fmt.Sprintf("%x", hash.Sum(nil))
 }
 
 func (s *Service) listTitlePreview(meta *database.NoteMeta, key []byte) (string, string, bool) {
@@ -375,6 +387,7 @@ func (s *Service) create(title, content, recoveredDraft string) (*Note, error) {
 	s.storeContent(meta, noteContent, key)
 
 	return &Note{
+		Revision:   noteContent.revision(),
 		ID:         id,
 		Title:      title,
 		Content:    content,
@@ -433,6 +446,7 @@ func (s *Service) Get(id string) (*Note, error) {
 	}
 
 	return &Note{
+		Revision:   noteContent.revision(),
 		ID:         meta.ID,
 		Title:      noteContent.Title,
 		Content:    noteContent.Content,
@@ -455,6 +469,17 @@ func isUneditedEmptyInitialNote(meta *database.NoteMeta, content NoteContent) bo
 }
 
 func (s *Service) Update(id, title, content string) (*Note, error) {
+	return s.update(id, title, content, "")
+}
+
+func (s *Service) UpdateIfCurrent(id, title, content, revision string) (*Note, error) {
+	if revision == "" {
+		return nil, ErrEditConflict
+	}
+	return s.update(id, title, content, revision)
+}
+
+func (s *Service) update(id, title, content, revision string) (*Note, error) {
 	s.db.Files.Lock()
 	defer s.db.Files.Unlock()
 	key, err := s.getMasterKey()
@@ -487,6 +512,9 @@ func (s *Service) Update(id, title, content string) (*Note, error) {
 			return nil, err
 		}
 		contentChanged = oldContent.Title != title || oldContent.Content != content
+		if revision != "" && (meta.DeletedAt != nil || (contentChanged && oldContent.revision() != revision)) {
+			return nil, ErrEditConflict
+		}
 
 		if contentChanged {
 			shouldCreateHistory := !isUneditedEmptyInitialNote(meta, oldContent)
@@ -587,6 +615,7 @@ func (s *Service) Update(id, title, content string) (*Note, error) {
 	}
 
 	return &Note{
+		Revision:   noteContent.revision(),
 		ID:         meta.ID,
 		Title:      title,
 		Content:    content,

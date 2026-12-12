@@ -101,6 +101,8 @@ export const zhTW: Translations = {
 
   // 筆記編輯器
   editor: {
+    saveConflict: '原筆記已變更。將目前編輯另存為新筆記，保留原筆記嗎？',
+    conflictPending: '未覆蓋原筆記，編輯仍待儲存。',
     markdownToolbar: {
       heading1: '一級標題',
       heading2: '二級標題',
