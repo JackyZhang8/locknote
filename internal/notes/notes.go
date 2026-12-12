@@ -465,7 +465,46 @@ func (s *Service) Get(id string) (*Note, error) {
 const (
 	historyMinInterval = 5 * time.Minute
 	historyMaxCount    = 20
+	historyMaxBytes    = 128 << 20
 )
+
+func (s *Service) pruneHistory(versions []*database.NoteHistory, budget int64) error {
+	keep := 0
+	for index, item := range versions {
+		if len(item.ID) < 2 || !filepath.IsLocal(item.ID[:2]) || filepath.Clean(item.CipherPath) != s.buildCipherPath("history", item.ID) || filepath.Base(item.ID) != item.ID {
+			return errors.New("无效的历史版本路径")
+		}
+		info, err := os.Lstat(filepath.Join(s.dataDir, item.CipherPath))
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return errors.New("无效的历史版本文件")
+		}
+		if index == 0 || (keep == index && keep < historyMaxCount && info.Size() <= budget) {
+			keep++
+			budget -= info.Size()
+		}
+	}
+	for index := len(versions) - 1; index >= keep; index-- {
+		item := versions[index]
+		path := filepath.Join(s.dataDir, item.CipherPath)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		err = s.db.ChangeFiles(map[string][]byte{item.CipherPath: data}, func() error {
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+			return s.db.DeleteSingleHistory(item.ID)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func isUneditedEmptyInitialNote(meta *database.NoteMeta, content NoteContent) bool {
 	return content.Content == "" && meta.CreatedAt.Equal(meta.UpdatedAt)
@@ -497,7 +536,7 @@ func (s *Service) update(id, title, content, revision string) (*Note, error) {
 	}
 
 	var historyRecord *database.NoteHistory
-	var prune []*database.NoteHistory
+	var versions []*database.NoteHistory
 	var oldContent NoteContent
 	var contentChanged bool
 
@@ -537,9 +576,7 @@ func (s *Service) update(id, title, content, revision string) (*Note, error) {
 				historyID := uuid.New().String()
 				historyPath := s.buildCipherPath("history", historyID)
 				historyRecord = &database.NoteHistory{ID: historyID, NoteID: id, CipherPath: historyPath, CreatedAt: time.Now()}
-				if len(existingHistory) >= historyMaxCount {
-					prune = existingHistory[historyMaxCount-1:]
-				}
+				versions = append([]*database.NoteHistory{historyRecord}, existingHistory...)
 			}
 		}
 	}
@@ -600,14 +637,8 @@ func (s *Service) update(id, title, content, revision string) (*Note, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, item := range prune {
-		if err := s.db.DeleteSingleHistory(item.ID); err != nil {
-			log.Printf("prune history: %v", err)
-			continue
-		}
-		if err := os.Remove(filepath.Join(s.dataDir, item.CipherPath)); err != nil && !os.IsNotExist(err) {
-			log.Printf("prune history file: %v", err)
-		}
+	if err := s.pruneHistory(versions, historyMaxBytes); err != nil {
+		log.Printf("prune history: %v", err)
 	}
 	s.storeContent(meta, noteContent, key)
 

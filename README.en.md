@@ -86,6 +86,8 @@ Soak test: `LOCKNOTE_SOAK_DURATION=5m go test ./internal/notes -run '^TestSearch
 
 ### Desktop maintenance
 
+When a new revision is saved, each note retains up to 20 revisions and 128 MiB of encrypted history, newest first. The latest revision is kept even if it exceeds the budget. Back up versions you need to keep permanently.
+
 Settings → Backup & Restore provides a read-only health check and the last 50 maintenance events for this session. Only the time, action and outcome are kept in memory. Automatic backups are off by default. When enabled, the unlocked app backs up saved data once per local day and keeps seven automatic archives under `auto-backups` in the data directory. It skips vaults with no active notes. Store a manual backup on another device to protect against disk failure.
 
 ### Mermaid Flowcharts

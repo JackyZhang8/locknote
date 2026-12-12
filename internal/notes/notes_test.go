@@ -416,6 +416,47 @@ func TestSearchUsesAndClearsContentCache(t *testing.T) {
 	}
 }
 
+func TestHistoryCapacityKeepsNewest(t *testing.T) {
+	service := newTestNotesService(t)
+	note, err := service.Create("title", "body")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var records []*database.NoteHistory
+	for index := range 3 {
+		id := fmt.Sprintf("ab%d", index)
+		path := service.buildCipherPath("history", id)
+		full := filepath.Join(service.dataDir, path)
+		if err := os.MkdirAll(filepath.Dir(full), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("1234"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		item := &database.NoteHistory{ID: id, NoteID: note.ID, CipherPath: path, CreatedAt: time.Now().Add(-time.Duration(index) * time.Hour)}
+		if err := service.db.CreateNoteHistory(item); err != nil {
+			t.Fatal(err)
+		}
+		records = append(records, item)
+	}
+	if err := service.pruneHistory(records, 8); err != nil {
+		t.Fatal(err)
+	}
+	remaining, err := service.db.GetNoteHistory(note.ID)
+	if err != nil || len(remaining) != 2 || remaining[1].ID != records[1].ID {
+		t.Fatal(remaining, err)
+	}
+	if _, err := os.Stat(filepath.Join(service.dataDir, records[2].CipherPath)); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := service.pruneHistory(remaining, 1); err != nil {
+		t.Fatal(err)
+	}
+	if kept, err := service.db.GetNoteHistory(note.ID); err != nil || len(kept) != 1 || kept[0].ID != records[0].ID {
+		t.Fatal(kept, err)
+	}
+}
+
 func TestUpdateSkipsHistoryForUneditedEmptyInitialNote(t *testing.T) {
 	service := newTestNotesService(t)
 

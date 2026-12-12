@@ -905,8 +905,15 @@ func (d *DB) DeleteNoteHistory(noteID string) error {
 }
 
 func (d *DB) DeleteSingleHistory(historyID string) error {
-	_, err := d.db.Exec(`DELETE FROM note_history WHERE id = ?`, historyID)
-	return err
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM note_history WHERE id = ?`, historyID); err != nil {
+		return err
+	}
+	return commitFiles(tx)
 }
 
 func (d *DB) CreateNotebook(notebook *Notebook) error {
