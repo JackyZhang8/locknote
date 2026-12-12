@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -64,7 +65,9 @@ func parseSQLiteTime(v any) (time.Time, error) {
 }
 
 type DB struct {
-	db *sql.DB
+	db    *sql.DB
+	Files sync.RWMutex
+	root  string
 }
 
 type MasterPassword struct {
@@ -172,7 +175,7 @@ func New(dbPath string) (*DB, error) {
 		return nil, err
 	}
 
-	d := &DB{db: db}
+	d := &DB{db: db, root: filepath.Dir(dbPath)}
 	if version < schemaVersion {
 		if err := d.snapshotBeforeUpgrade(dbPath, version); err != nil {
 			db.Close()
@@ -184,6 +187,10 @@ func New(dbPath string) (*DB, error) {
 		return nil, err
 	}
 
+	if err := d.RecoverFiles(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("恢复未完成的文件写入失败: %w", err)
+	}
 	return d, nil
 }
 
@@ -226,6 +233,7 @@ func (d *DB) migrate() error {
 
 func (d *migration) apply() error {
 	schema := `
+	CREATE TABLE IF NOT EXISTS file_undo(path TEXT PRIMARY KEY, original BLOB);
 	CREATE TABLE IF NOT EXISTS master_password (
 		id INTEGER PRIMARY KEY CHECK (id = 1),
 		salt BLOB NOT NULL,
@@ -423,11 +431,19 @@ func (d *DB) GetMasterPassword() (*MasterPassword, error) {
 }
 
 func (d *DB) CreateNote(note *NoteMeta) error {
-	_, err := d.db.Exec(`
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec(`
 		INSERT INTO notes (id, cipher_path, created_at, updated_at, pinned, notebook_id, encrypted_title, encrypted_preview)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	`, note.ID, note.CipherPath, note.CreatedAt, note.UpdatedAt, note.Pinned, note.NotebookID, note.EncryptedTitle, note.EncryptedPreview)
-	return err
+	if err != nil {
+		return err
+	}
+	return commitFiles(tx)
 }
 
 func (d *DB) UpdateNote(note *NoteMeta) error {
@@ -493,7 +509,7 @@ func (d *DB) UpdateNoteAndCreateHistory(note *NoteMeta, h *NoteHistory) error {
 		}
 	}
 
-	return tx.Commit()
+	return commitFiles(tx)
 }
 
 func (d *DB) GetNote(id string) (*NoteMeta, error) {
@@ -593,8 +609,15 @@ func (d *DB) ListDeletedNotes() ([]*NoteMeta, error) {
 }
 
 func (d *DB) DeleteNotePermanently(id string) error {
-	_, err := d.db.Exec(`DELETE FROM notes WHERE id = ?`, id)
-	return err
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM notes WHERE id = ?`, id); err != nil {
+		return err
+	}
+	return commitFiles(tx)
 }
 
 func (d *DB) ReorderNotes(ids []string) error {

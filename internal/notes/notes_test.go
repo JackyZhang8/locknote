@@ -13,6 +13,21 @@ import (
 	"locknote/internal/database"
 )
 
+func TestUpdatePreservesUnreadableOriginal(t *testing.T) {
+	service := newTestNotesService(t)
+	note, err := service.Create("original", "content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(service.dataDir, service.buildCipherPath("notes", note.ID))
+	if err := os.WriteFile(path, []byte("damaged"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Update(note.ID, "new", "new"); err == nil {
+		t.Fatal("overwrote unreadable original")
+	}
+}
+
 func TestKeyOwnership(t *testing.T) {
 	service := newTestNotesService(t)
 	original := bytes.Repeat([]byte{7}, 32)

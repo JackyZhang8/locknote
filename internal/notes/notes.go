@@ -291,6 +291,8 @@ func (s *Service) extractPreview(content string) string {
 }
 
 func (s *Service) Create(title, content string) (*Note, error) {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -345,11 +347,13 @@ func (s *Service) Create(title, content string) (*Note, error) {
 		EncryptedPreview: encryptedPreview,
 	}
 
-	if err := s.db.CreateNote(meta); err != nil {
-		return nil, err
-	}
-	if err := fsutil.Commit(tempPath, fullPath); err != nil {
-		_ = s.db.DeleteNotePermanently(id)
+	err = s.db.ChangeFiles(map[string][]byte{cipherPath: nil}, func() error {
+		if err := fsutil.Commit(tempPath, fullPath); err != nil {
+			return err
+		}
+		return s.db.CreateNote(meta)
+	})
+	if err != nil {
 		return nil, err
 	}
 	s.storeContent(meta, noteContent, key)
@@ -433,6 +437,8 @@ func isUneditedEmptyInitialNote(meta *database.NoteMeta, content NoteContent) bo
 }
 
 func (s *Service) Update(id, title, content string) (*Note, error) {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -445,22 +451,32 @@ func (s *Service) Update(id, title, content string) (*Note, error) {
 	}
 
 	var historyRecord *database.NoteHistory
+	var prune []*database.NoteHistory
 	var oldContent NoteContent
 	var contentChanged bool
 
 	oldPath := filepath.Join(s.dataDir, meta.CipherPath)
 	oldCiphertext, err := os.ReadFile(oldPath)
-	if err == nil {
+	if err != nil {
+		return nil, err
+	}
+	{
 		oldPlaintext, decErr := s.crypto.Decrypt(key, oldCiphertext)
-		if decErr == nil {
-			json.Unmarshal(oldPlaintext, &oldContent)
+		if decErr != nil {
+			return nil, decErr
+		}
+		if err := json.Unmarshal(oldPlaintext, &oldContent); err != nil {
+			return nil, err
 		}
 		contentChanged = oldContent.Title != title || oldContent.Content != content
 
 		if contentChanged {
 			shouldCreateHistory := !isUneditedEmptyInitialNote(meta, oldContent)
 
-			existingHistory, _ := s.db.GetNoteHistory(id)
+			existingHistory, err := s.db.GetNoteHistory(id)
+			if err != nil {
+				return nil, err
+			}
 			if len(existingHistory) > 0 {
 				lastHistory := existingHistory[0]
 				if time.Since(lastHistory.CreatedAt) < historyMinInterval {
@@ -471,30 +487,9 @@ func (s *Service) Update(id, title, content string) (*Note, error) {
 			if shouldCreateHistory {
 				historyID := uuid.New().String()
 				historyPath := s.buildCipherPath("history", historyID)
-				historyFullPath := filepath.Join(s.dataDir, historyPath)
-				if err := os.MkdirAll(filepath.Dir(historyFullPath), 0700); err == nil {
-					if err := fsutil.WriteFileAtomic(historyFullPath, oldCiphertext, 0600); err == nil {
-						historyRecord = &database.NoteHistory{
-							ID:         historyID,
-							NoteID:     id,
-							CipherPath: historyPath,
-							CreatedAt:  time.Now(),
-						}
-					} else {
-						log.Printf("[Update] failed to write history for note %s: %v", id, err)
-					}
-				}
-
+				historyRecord = &database.NoteHistory{ID: historyID, NoteID: id, CipherPath: historyPath, CreatedAt: time.Now()}
 				if len(existingHistory) >= historyMaxCount {
-					for i := historyMaxCount - 1; i < len(existingHistory); i++ {
-						if err := s.db.DeleteSingleHistory(existingHistory[i].ID); err != nil {
-							log.Printf("[Update] failed to prune history record %s: %v", existingHistory[i].ID, err)
-							continue
-						}
-						if err := os.Remove(filepath.Join(s.dataDir, existingHistory[i].CipherPath)); err != nil && !os.IsNotExist(err) {
-							log.Printf("[Update] failed to prune history file %s: %v", existingHistory[i].ID, err)
-						}
-					}
+					prune = existingHistory[historyMaxCount-1:]
 				}
 			}
 		}
@@ -534,14 +529,36 @@ func (s *Service) Update(id, title, content string) (*Note, error) {
 	}
 	meta.EncryptedTitle = encryptedTitle
 	meta.EncryptedPreview = encryptedPreview
-	if err := s.db.UpdateNoteAndCreateHistory(meta, historyRecord); err != nil {
+	originals := map[string][]byte{meta.CipherPath: oldCiphertext}
+	if historyRecord != nil {
+		originals[historyRecord.CipherPath] = nil
+	}
+	err = s.db.ChangeFiles(originals, func() error {
 		if historyRecord != nil {
-			_ = os.Remove(filepath.Join(s.dataDir, historyRecord.CipherPath))
+			path := filepath.Join(s.dataDir, historyRecord.CipherPath)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+				return err
+			}
+			if err := fsutil.WriteFileAtomic(path, oldCiphertext, 0600); err != nil {
+				return err
+			}
 		}
+		if err := fsutil.Commit(tempPath, fullPath); err != nil {
+			return err
+		}
+		return s.db.UpdateNoteAndCreateHistory(meta, historyRecord)
+	})
+	if err != nil {
 		return nil, err
 	}
-	if err := fsutil.Commit(tempPath, fullPath); err != nil {
-		return nil, err
+	for _, item := range prune {
+		if err := s.db.DeleteSingleHistory(item.ID); err != nil {
+			log.Printf("prune history: %v", err)
+			continue
+		}
+		if err := os.Remove(filepath.Join(s.dataDir, item.CipherPath)); err != nil && !os.IsNotExist(err) {
+			log.Printf("prune history file: %v", err)
+		}
 	}
 	s.storeContent(meta, noteContent, key)
 
@@ -581,6 +598,8 @@ func (s *Service) Restore(id string) error {
 }
 
 func (s *Service) Delete(id string) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	meta, err := s.db.GetNote(id)
 	if err != nil {
 		return err
@@ -590,21 +609,33 @@ func (s *Service) Delete(id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.db.DeleteNoteHistory(id); err != nil {
-		return err
-	}
+	paths := []string{meta.CipherPath}
 	for _, item := range history {
-		if err := os.Remove(filepath.Join(s.dataDir, item.CipherPath)); err != nil && !os.IsNotExist(err) {
-			log.Printf("[Delete] failed to remove history file %s: %v", item.ID, err)
-		}
+		paths = append(paths, item.CipherPath)
 	}
-	if err := s.db.DeleteNotePermanently(id); err != nil {
+	originals := make(map[string][]byte)
+	for _, name := range paths {
+		data, err := os.ReadFile(filepath.Join(s.dataDir, name))
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		originals[name] = data
+	}
+	err = s.db.ChangeFiles(originals, func() error {
+		for name := range originals {
+			if err := os.Remove(filepath.Join(s.dataDir, name)); err != nil {
+				return err
+			}
+		}
+		return s.db.DeleteNotePermanently(id)
+	})
+	if err != nil {
 		return err
 	}
 	s.removeCachedContent(id)
-	if err := os.Remove(filepath.Join(s.dataDir, meta.CipherPath)); err != nil && !os.IsNotExist(err) {
-		log.Printf("[Delete] failed to remove note file %s: %v", id, err)
-	}
 	return nil
 }
 

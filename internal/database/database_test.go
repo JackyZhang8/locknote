@@ -2,9 +2,42 @@ package database
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestReopenUndoesInterruptedWrite(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "locknote.db")
+	db, err := New(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "notes"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"old", "new"} {
+		if err := os.WriteFile(filepath.Join(dir, "notes", name+".enc"), []byte("pending"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.db.Exec(`INSERT INTO file_undo(path,original) VALUES ('notes/old.enc', ?), ('notes/new.enc',NULL)`, []byte("original")); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	reopened, err := New(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if data, err := os.ReadFile(filepath.Join(dir, "notes", "old.enc")); err != nil || string(data) != "original" {
+		t.Fatal(string(data), err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "notes", "new.enc")); !os.IsNotExist(err) {
+		t.Fatal("uncommitted file remained")
+	}
+}
 
 func TestUpgradePreservesPreviousSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "locknote.db")
