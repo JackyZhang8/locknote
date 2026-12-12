@@ -78,8 +78,10 @@ test('line number setting is localized in all supported languages', () => {
 });
 
 test('note editor limits long titles and scales the title font by length', () => {
-  assert.equal(/const MAX_TITLE_LENGTH = 80;/.test(editorSource), true);
-  assert.equal(/const getLimitedTitle = \(value: string\) => value\.slice\(0, MAX_TITLE_LENGTH\);/.test(editorSource), true);
+  const draftSource = readFileSync('src/components/useEditorDraft.ts', 'utf8');
+  assert.match(draftSource, /export const MAX_TITLE_LENGTH = 80;/);
+  assert.match(draftSource, /export const getLimitedTitle = \(value: string\) => value\.slice\(0, MAX_TITLE_LENGTH\);/);
+  assert.match(editorSource, /maxLength=\{MAX_TITLE_LENGTH\}/);
   assert.equal(/const getTitleFontSize = \(titleLength: number, scale: number\) => \{/.test(editorSource), true);
   assert.equal(/if \(titleLength > 60\) return `\$\{1\.25 \* scale\}rem`;/.test(editorSource), true);
   assert.equal(/if \(titleLength > 40\) return `\$\{1\.5 \* scale\}rem`;/.test(editorSource), true);
@@ -91,9 +93,11 @@ test('note editor limits long titles and scales the title font by length', () =>
 });
 
 test('editor undo shortcut falls back to native undo when no internal snapshot is available', () => {
-  const shortcutStart = editorSource.indexOf('const handleEditorUndoShortcut = ');
-  const shortcutEnd = editorSource.indexOf('const handleTitleKeyDown', shortcutStart);
-  const shortcutSource = editorSource.slice(shortcutStart, shortcutEnd);
+  const undoSource = readFileSync('src/components/useEditorUndo.ts', 'utf8');
+  const shortcutStart = undoSource.indexOf('const handleEditorUndoShortcut = ');
+  const shortcutEnd = undoSource.indexOf('return { pushUndoSnapshot, handleEditorUndoShortcut }', shortcutStart);
+  assert.equal(shortcutStart >= 0 && shortcutEnd > shortcutStart, true);
+  const shortcutSource = undoSource.slice(shortcutStart, shortcutEnd);
 
   assert.equal(/const didUndo = undoLastEdit\(event\.currentTarget\);/.test(shortcutSource), true);
   assert.equal(/if \(!didUndo\) return false;/.test(shortcutSource), true);

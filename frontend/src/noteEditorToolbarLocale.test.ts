@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { zhCN } from './i18n/locales/zh-CN.ts';
-import { zhTW } from './i18n/locales/zh-TW.ts';
-import { enUS } from './i18n/locales/en-US.ts';
+import { zhCN } from './i18n/locales/zh-CN.js';
+import { zhTW } from './i18n/locales/zh-TW.js';
+import { enUS } from './i18n/locales/en-US.js';
 
 const keys = ['heading1', 'heading2', 'bold', 'italic', 'unorderedList', 'orderedList', 'quote', 'inlineCode', 'link', 'image'] as const;
 const source = readFileSync('src/components/NoteEditor.tsx', 'utf8');

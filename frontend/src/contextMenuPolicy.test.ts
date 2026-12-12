@@ -67,14 +67,16 @@ test('note editor context menu labels are localized', () => {
 });
 
 test('note editor supports Ctrl or Cmd Z undo for title and content edits', () => {
-  assert.equal(/type EditorSnapshot = \{/.test(editorSource), true);
-  assert.equal(/const undoStackRef = useRef<EditorSnapshot\[\]>\(\[\]\)/.test(editorSource), true);
-  assert.equal(/const pushUndoSnapshot = \(\) => \{/.test(editorSource), true);
-  assert.equal(/const undoLastEdit = \(target: EditableContextTarget \| null\) => \{/.test(editorSource), true);
-  assert.equal(/const handleEditorUndoShortcut = \(event: ReactKeyboardEvent<EditableContextTarget>\) => \{/.test(editorSource), true);
-  assert.equal(/\(event\.metaKey \|\| event\.ctrlKey\) && !event\.shiftKey && event\.key\.toLowerCase\(\) === 'z'/.test(editorSource), true);
-  assert.equal(/const didUndo = undoLastEdit\(event\.currentTarget\);/.test(editorSource), true);
-  assert.equal(/if \(!didUndo\) return false;[\s\S]*event\.preventDefault\(\);[\s\S]*return true;/.test(editorSource), true);
+  const undoSource = readFileSync('src/components/useEditorUndo.ts', 'utf8');
+  assert.match(editorSource, /const \{ pushUndoSnapshot, handleEditorUndoShortcut \} = useEditorUndo\(/);
+  assert.equal(/type EditorSnapshot = \{/.test(undoSource), true);
+  assert.equal(/const undoStackRef = useRef<EditorSnapshot\[\]>\(\[\]\)/.test(undoSource), true);
+  assert.equal(/const pushUndoSnapshot = \(\) => \{/.test(undoSource), true);
+  assert.equal(/const undoLastEdit = \(target: EditableContextTarget \| null\) => \{/.test(undoSource), true);
+  assert.equal(/const handleEditorUndoShortcut = \(event: ReactKeyboardEvent<EditableContextTarget>\) => \{/.test(undoSource), true);
+  assert.equal(/\(event\.metaKey \|\| event\.ctrlKey\) && !event\.shiftKey && event\.key\.toLowerCase\(\) === 'z'/.test(undoSource), true);
+  assert.equal(/const didUndo = undoLastEdit\(event\.currentTarget\);/.test(undoSource), true);
+  assert.equal(/if \(!didUndo\) return false;[\s\S]*event\.preventDefault\(\);[\s\S]*return true;/.test(undoSource), true);
   assert.equal(/const handleTitleKeyDown = \(event: ReactKeyboardEvent<HTMLInputElement>\) => \{/.test(editorSource), true);
   assert.equal(/if \(handleEditorUndoShortcut\(event\)\) return;/.test(editorSource), true);
   assert.equal(/onKeyDown=\{handleTitleKeyDown\}/.test(editorSource), true);
