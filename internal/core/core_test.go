@@ -1,11 +1,58 @@
 package core
 
 import (
+	"locknote/internal/backup"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestLegacyRestoreAndFailedIndexRollback(t *testing.T) {
+	vault := newTestCore(t)
+	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {
+		t.Fatal(err)
+	}
+	note, err := vault.Notes().Create("legacy", "old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "legacy.zip")
+	if err := backup.NewService(vault.dataDir).CreateBackup(archive); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.Notes().Delete(note.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.RestoreBackup(archive); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vault.Notes().Update(note.ID, "current", "current"); err != nil {
+		t.Fatal(err)
+	}
+	temp, err := vault.Backup().ExtractBackupToTemp(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer vault.Backup().CleanupTempDir(temp)
+	invalid, err := vault.cryptoService.Encrypt(vault.dataKey, []byte("invalid"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(temp, "notes", "invalid.enc"), invalid, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := backup.NewService(temp).CreateBackup(archive); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.RestoreBackup(archive); err == nil {
+		t.Fatal("accepted corrupt backup")
+	}
+	vault.Notes().ClearContentCache()
+	if current, err := vault.Notes().Get(note.ID); err != nil || current.Content != "current" {
+		t.Fatalf("current: %+v %v", current, err)
+	}
+}
 
 const testImageURL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 
@@ -61,6 +108,66 @@ func newTestCore(t *testing.T) *Core {
 	}
 	t.Cleanup(c.Close)
 	return c
+}
+
+func TestRestoreRebuildsDeletedRecords(t *testing.T) {
+	vault := newTestCore(t)
+	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {
+		t.Fatal(err)
+	}
+	note, err := vault.Notes().Create("first", "original")
+	if err != nil {
+		t.Fatal(err)
+	}
+	picture, err := vault.Attachments().CreateImageFromDataURL(note.ID, "sample.png", testImageURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := "![image](locknote-attachment://" + picture.ID + ")"
+	if _, err := vault.Notes().Update(note.ID, "saved", body); err != nil {
+		t.Fatal(err)
+	}
+	other, err := vault.Notes().Create("before", "before")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "backup.zip")
+	if err := vault.Backup().CreateBackup(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.Notes().Delete(note.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.Attachments().Delete(picture.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vault.Notes().Update(other.ID, "after", "after"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vault.Notes().Create("new", "new"); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.RestoreBackup(path); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := vault.Notes().List()
+	if err != nil || len(listed) != 3 {
+		t.Fatalf("restored %d: %v", len(listed), err)
+	}
+	for _, entry := range listed {
+		if entry.ID == other.ID && entry.Title != "before" {
+			t.Fatal("stale title")
+		}
+	}
+	if restored, err := vault.Notes().Get(note.ID); err != nil || restored.Content != body {
+		t.Fatalf("restored: %+v %v", restored, err)
+	}
+	if history, err := vault.Notes().GetHistory(note.ID); err != nil || len(history) != 1 {
+		t.Fatalf("history: %+v %v", history, err)
+	}
+	if data, err := vault.Attachments().GetDataURL(picture.ID); err != nil || data != testImageURL {
+		t.Fatalf("picture: %v", err)
+	}
 }
 
 func TestSetupPasswordCannotOverwriteExistingVault(t *testing.T) {

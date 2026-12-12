@@ -42,6 +42,18 @@ var (
 
 type Service struct {
 	dataDir string
+	index   Index
+}
+
+type Index interface {
+	ExportBackupIndex() ([]byte, error)
+	RestoreBackupIndex(root string, key []byte) error
+}
+
+const indexName = "backup-index.enc"
+
+func NewIndexedService(dataDir string, index Index) *Service {
+	return &Service{dataDir: dataDir, index: index}
 }
 
 func NewService(dataDir string) *Service {
@@ -230,7 +242,7 @@ func (s *Service) CreateBackup(outputPath string) error {
 			}
 			return nil
 		}
-		if skippedBackupPath(relPath) || os.SameFile(info, temporary) || (previous != nil && os.SameFile(info, previous)) {
+		if relPath == indexName || skippedBackupPath(relPath) || os.SameFile(info, temporary) || (previous != nil && os.SameFile(info, previous)) {
 			return nil
 		}
 
@@ -259,6 +271,17 @@ func (s *Service) CreateBackup(outputPath string) error {
 		return closeErr
 	})
 
+	if err == nil && s.index != nil {
+		var data []byte
+		data, err = s.index.ExportBackupIndex()
+		if err == nil {
+			var writer io.Writer
+			writer, err = zipWriter.Create(indexName)
+			if err == nil {
+				_, err = writer.Write(data)
+			}
+		}
+	}
 	if err = errors.Join(err, zipWriter.Close()); err == nil {
 		err = zipFile.Sync()
 	}
@@ -365,7 +388,7 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 		if err != nil {
 			return err
 		}
-		if skippedBackupPath(relPath) {
+		if relPath == indexName || skippedBackupPath(relPath) {
 			return nil
 		}
 		destination := filepath.Join(s.dataDir, relPath)
@@ -414,6 +437,9 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 		applied = append(applied, destination)
 		return nil
 	})
+	if err == nil && s.index != nil {
+		err = s.index.RestoreBackupIndex(tempDir, key)
+	}
 	if err != nil {
 		return rollback(err)
 	}

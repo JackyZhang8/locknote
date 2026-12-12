@@ -104,11 +104,11 @@ func New(dataDir string) (*Core, error) {
 		todoService:       todos.NewService(db),
 		attachmentService: attachments.NewService(db, dataDir),
 		smartViewService:  smartviews.NewService(db),
-		backupService:     backup.NewService(dataDir),
 		dataDir:           dataDir,
 		lastActivity:      time.Now(),
 	}
 
+	c.backupService = backup.NewIndexedService(dataDir, c.noteService)
 	return c, nil
 }
 

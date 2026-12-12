@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Download, Upload, FileText, AlertCircle, Check, Key } from 'lucide-react';
 import { useStore } from '../store';
+import { flushEditor } from '../editorFlush';
 import { formatMessage, useI18n } from '../i18n';
 import * as App from '../../wailsjs/go/main/App';
 
@@ -37,6 +38,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
     setMessage(null);
 
     try {
+      await flushEditor();
       const path = await App.CreateBackup();
       if (path) {
         setMessage({ type: 'success', text: `${t.backup.backupSuccess}：${path}` });
@@ -58,7 +60,9 @@ export function BackupView({ embedded = false }: BackupViewProps) {
     setMessage(null);
 
     try {
+      await flushEditor();
       if (!await App.RestoreBackup()) return;
+      useStore.setState({ selectedNote: null, selectedNoteId: null, selectedNoteIds: [] });
       const notesList = await App.ListNotes();
       setNotes(notesList || []);
       setMessage({ type: 'success', text: t.backup.restoreSuccess });
