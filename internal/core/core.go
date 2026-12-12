@@ -579,6 +579,7 @@ func (c *Core) Backup() *backup.Service {
 func (c *Core) RestoreBackup(path string) error {
 	c.mu.RLock()
 	key := append([]byte(nil), c.dataKey...)
+	defer clear(key)
 	c.mu.RUnlock()
 	if key == nil {
 		return errors.New("请先解锁")

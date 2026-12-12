@@ -88,7 +88,7 @@ func (s *Service) SetMasterKey(key []byte) {
 			s.masterKey[i] = 0
 		}
 	}
-	s.masterKey = key
+	s.masterKey = append([]byte(nil), key...)
 }
 
 func (s *Service) getMasterKey() ([]byte, error) {
@@ -97,7 +97,7 @@ func (s *Service) getMasterKey() ([]byte, error) {
 	if s.masterKey == nil {
 		return nil, errors.New("not unlocked")
 	}
-	return s.masterKey, nil
+	return append([]byte(nil), s.masterKey...), nil
 }
 
 func normalizePriority(priority string) string {
@@ -177,6 +177,7 @@ func (s *Service) todoFromMeta(key []byte, meta *database.TodoMeta) (*Todo, erro
 
 func (s *Service) Create(input CreateTodoInput) (*Todo, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -216,6 +217,7 @@ func (s *Service) Create(input CreateTodoInput) (*Todo, error) {
 
 func (s *Service) Update(input UpdateTodoInput) (*Todo, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -271,6 +273,7 @@ func (s *Service) Delete(id string) error {
 
 func (s *Service) Get(id string) (*Todo, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -283,6 +286,7 @@ func (s *Service) Get(id string) (*Todo, error) {
 
 func (s *Service) List() ([]*Todo, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -303,6 +307,7 @@ func (s *Service) List() ([]*Todo, error) {
 
 func (s *Service) CreateSubtask(todoID, title string) (*Subtask, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -344,6 +349,7 @@ func (s *Service) CreateSubtask(todoID, title string) (*Subtask, error) {
 
 func (s *Service) UpdateSubtask(id, title string) (*Subtask, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -373,6 +379,7 @@ func (s *Service) UpdateSubtask(id, title string) (*Subtask, error) {
 
 func (s *Service) SetSubtaskCompleted(id string, completed bool) (*Subtask, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}

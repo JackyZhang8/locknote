@@ -13,6 +13,20 @@ import (
 	"locknote/internal/database"
 )
 
+func TestKeyOwnership(t *testing.T) {
+	service := newTestNotesService(t)
+	original := bytes.Repeat([]byte{7}, 32)
+	service.SetMasterKey(original)
+	key, err := service.getMasterKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.SetMasterKey(nil)
+	if key[0] != 7 || original[0] != 7 {
+		t.Fatal("lock mutated caller or active key")
+	}
+}
+
 func TestPartialImportReportsCorruptNote(t *testing.T) {
 	source := newTestNotesService(t)
 	const display = "ABCDEFGHJKMNPQRS"
@@ -187,13 +201,13 @@ func TestContentCacheEvictsLeastRecentlyUsed(t *testing.T) {
 	maxContentCacheEntries, maxContentCacheBytes = 2, 1<<30
 	defer func() { maxContentCacheEntries, maxContentCacheBytes = oldEntries, oldBytes }()
 
-	service.storeContent(newCacheTestMeta("a"), NoteContent{Title: "a", Content: "a"})
-	service.storeContent(newCacheTestMeta("b"), NoteContent{Title: "b", Content: "b"})
+	service.storeContent(newCacheTestMeta("a"), NoteContent{Title: "a", Content: "a"}, service.masterKey)
+	service.storeContent(newCacheTestMeta("b"), NoteContent{Title: "b", Content: "b"}, service.masterKey)
 	// 访问 a，使其成为最近使用；此时 b 才是最久未使用。
 	if _, ok := service.cachedContent(newCacheTestMeta("a")); !ok {
 		t.Fatal("a should be cached")
 	}
-	service.storeContent(newCacheTestMeta("c"), NoteContent{Title: "c", Content: "c"})
+	service.storeContent(newCacheTestMeta("c"), NoteContent{Title: "c", Content: "c"}, service.masterKey)
 
 	service.cacheMu.Lock()
 	_, hasA := service.contentCache["a"]
@@ -221,7 +235,7 @@ func TestContentCacheEvictsByByteLimit(t *testing.T) {
 
 	body := strings.Repeat("x", 200)
 	for _, id := range []string{"one", "two", "three"} {
-		service.storeContent(newCacheTestMeta(id), NoteContent{Title: "t", Content: body})
+		service.storeContent(newCacheTestMeta(id), NoteContent{Title: "t", Content: body}, service.masterKey)
 	}
 
 	service.cacheMu.Lock()

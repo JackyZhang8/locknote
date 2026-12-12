@@ -22,6 +22,7 @@ func newIndex() database.BackupIndex {
 
 func (s *Service) ExportBackupIndex() ([]byte, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}

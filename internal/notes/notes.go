@@ -5,6 +5,7 @@ package notes
 
 import (
 	"archive/zip"
+	"bytes"
 	"container/list"
 	"encoding/json"
 	"errors"
@@ -165,15 +166,15 @@ func NewService(db *database.DB, dataDir string) *Service {
 }
 
 func (s *Service) SetMasterKey(key []byte) {
-	s.ClearContentCache()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.ClearContentCache()
 	if s.masterKey != nil {
 		for i := range s.masterKey {
 			s.masterKey[i] = 0
 		}
 	}
-	s.masterKey = key
+	s.masterKey = append([]byte(nil), key...)
 }
 
 func (s *Service) ClearContentCache() {
@@ -205,7 +206,12 @@ func (s *Service) cachedContent(meta *database.NoteMeta) (NoteContent, bool) {
 	return NoteContent{Title: cached.title, Content: cached.content}, true
 }
 
-func (s *Service) storeContent(meta *database.NoteMeta, content NoteContent) {
+func (s *Service) storeContent(meta *database.NoteMeta, content NoteContent, key []byte) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.masterKey == nil || !bytes.Equal(key, s.masterKey) {
+		return
+	}
 	s.cacheMu.Lock()
 	defer s.cacheMu.Unlock()
 
@@ -271,7 +277,7 @@ func (s *Service) getMasterKey() ([]byte, error) {
 	if s.masterKey == nil {
 		return nil, errors.New("not unlocked")
 	}
-	return s.masterKey, nil
+	return append([]byte(nil), s.masterKey...), nil
 }
 
 const previewMaxRunes = 200
@@ -286,6 +292,7 @@ func (s *Service) extractPreview(content string) string {
 
 func (s *Service) Create(title, content string) (*Note, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -345,7 +352,7 @@ func (s *Service) Create(title, content string) (*Note, error) {
 		_ = s.db.DeleteNotePermanently(id)
 		return nil, err
 	}
-	s.storeContent(meta, noteContent)
+	s.storeContent(meta, noteContent, key)
 
 	return &Note{
 		ID:         id,
@@ -366,6 +373,7 @@ func (s *Service) buildCipherPath(dir, id string) string {
 
 func (s *Service) Get(id string) (*Note, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -389,7 +397,7 @@ func (s *Service) Get(id string) (*Note, error) {
 		if err := json.Unmarshal(plaintext, &noteContent); err != nil {
 			return nil, err
 		}
-		s.storeContent(meta, noteContent)
+		s.storeContent(meta, noteContent, key)
 	}
 
 	dbTags, err := s.db.GetNoteTags(id)
@@ -426,6 +434,7 @@ func isUneditedEmptyInitialNote(meta *database.NoteMeta, content NoteContent) bo
 
 func (s *Service) Update(id, title, content string) (*Note, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -534,7 +543,7 @@ func (s *Service) Update(id, title, content string) (*Note, error) {
 	if err := fsutil.Commit(tempPath, fullPath); err != nil {
 		return nil, err
 	}
-	s.storeContent(meta, noteContent)
+	s.storeContent(meta, noteContent, key)
 
 	dbTags, _ := s.db.GetNoteTags(id)
 	tags := make([]Tag, len(dbTags))
@@ -612,6 +621,7 @@ func (s *Service) List() ([]*Note, error) {
 // 避免密文损坏时笔记静默消失。
 func (s *Service) ListWithStatus() (*ListResult, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -643,6 +653,7 @@ func (s *Service) ListWithStatus() (*ListResult, error) {
 
 func (s *Service) Search(query string) ([]*Note, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -716,7 +727,7 @@ func (s *Service) matchNote(meta *database.NoteMeta, key []byte, query string, d
 		if err := json.Unmarshal(plaintext, &noteContent); err != nil {
 			return nil, false
 		}
-		s.storeContent(meta, noteContent)
+		s.storeContent(meta, noteContent, key)
 	}
 
 	tags := make([]Tag, len(dbTags))
@@ -756,6 +767,7 @@ type ListResult struct {
 
 func (s *Service) ListPaginated(limit, offset int) (*ListResult, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -795,6 +807,7 @@ func (s *Service) SetNotesNotebook(noteIDs []string, notebookID *string) error {
 
 func (s *Service) ListDeleted() ([]*Note, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -816,6 +829,7 @@ func (s *Service) ListDeleted() ([]*Note, error) {
 
 func (s *Service) GetHistory(noteID string) ([]*Note, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -858,6 +872,7 @@ func (s *Service) GetHistory(noteID string) ([]*Note, error) {
 
 func (s *Service) RestoreFromHistory(noteID, historyID string) (*Note, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -903,7 +918,8 @@ func (s *Service) ReorderNotes(ids []string) error {
 }
 
 func (s *Service) ImportFromBackup(backupPath, displayKey string) (int, error) {
-	_, err := s.getMasterKey()
+	key, err := s.getMasterKey()
+	clear(key)
 	if err != nil {
 		return 0, err
 	}
@@ -946,7 +962,7 @@ func (s *Service) ImportFromBackup(backupPath, displayKey string) (int, error) {
 func (s *Service) importNotesWithKey(notesDir string, importKey []byte) (int, bool, error) {
 	images := attachments.NewService(s.db, s.dataDir)
 	s.mu.RLock()
-	images.SetMasterKey(append([]byte(nil), s.masterKey...))
+	images.SetMasterKey(s.masterKey)
 	s.mu.RUnlock()
 	defer images.SetMasterKey(nil)
 	mapped := make(map[string]string)
@@ -1078,6 +1094,7 @@ func (s *Service) extractZip(zipPath, destDir string) error {
 
 func (s *Service) MigrateOldNotes() (int, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return 0, err
 	}

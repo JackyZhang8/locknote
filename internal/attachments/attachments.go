@@ -80,7 +80,7 @@ func (s *Service) SetMasterKey(key []byte) {
 			s.masterKey[i] = 0
 		}
 	}
-	s.masterKey = key
+	s.masterKey = append([]byte(nil), key...)
 }
 
 func (s *Service) getMasterKey() ([]byte, error) {
@@ -89,7 +89,7 @@ func (s *Service) getMasterKey() ([]byte, error) {
 	if s.masterKey == nil {
 		return nil, errors.New("not unlocked")
 	}
-	return s.masterKey, nil
+	return append([]byte(nil), s.masterKey...), nil
 }
 
 func formatTime(t time.Time) string {
@@ -272,6 +272,7 @@ func (s *Service) ImportImage(root, id string, key []byte) (*Attachment, error) 
 
 func (s *Service) CreateImage(input CreateImageInput) (*Attachment, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
@@ -358,6 +359,7 @@ func (s *Service) GetDataURL(id string) (string, error) {
 
 func (s *Service) GetThumbnailDataURL(id string) (string, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return "", err
 	}
@@ -384,6 +386,7 @@ func (s *Service) GetThumbnailDataURL(id string) (string, error) {
 
 func (s *Service) GetData(id string) (*Attachment, []byte, error) {
 	key, err := s.getMasterKey()
+	defer clear(key)
 	if err != nil {
 		return nil, nil, err
 	}
