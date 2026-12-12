@@ -10,6 +10,23 @@ func (d *DB) SaveDraft(id, noteID string, body []byte) error {
 	return err
 }
 
+func (d *DB) DraftIDs() ([]string, error) {
+	rows, err := d.db.Query(`SELECT id FROM note_drafts ORDER BY rowid`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (d *DB) Drafts() ([]Draft, error) {
 	rows, err := d.db.Query(`SELECT id,body FROM note_drafts ORDER BY rowid`)
 	if err != nil {

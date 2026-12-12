@@ -61,6 +61,15 @@ func (s *Service) decodeDraft(id string, key, body []byte) (*Note, error) {
 	return &Note{ID: id, Title: draft.Title, Content: draft.Content}, nil
 }
 
+func (s *Service) DraftIDs() ([]string, error) {
+	key, err := s.getMasterKey()
+	if err != nil {
+		return nil, err
+	}
+	clear(key)
+	return s.db.DraftIDs()
+}
+
 func (s *Service) ListDrafts() ([]*Note, error) {
 	key, err := s.getMasterKey()
 	if err != nil {

@@ -312,9 +312,13 @@ function AppRoot() {
       if (!active) return;
       const ids = await App.ListDraftIDs();
       if (!active || !ids.length || !window.confirm(formatMessage(t.common.recoverDrafts, { count: ids.length }))) return;
+      let failed = 0;
       for (const id of ids) {
         if (!active || !useStore.getState().isUnlocked) return;
-        await App.RecoverDraft(id);
+        try { await App.RecoverDraft(id); } catch { failed++; }
+      }
+      if (failed && active && useStore.getState().isUnlocked) {
+        alert(formatMessage(t.common.draftRecoveryFailed, { count: failed }));
       }
     };
     void checkDrafts().catch((error) => {
@@ -323,7 +327,7 @@ function AppRoot() {
       if (active) setDraftsChecked(true);
     });
     return () => { active = false; };
-  }, [isUnlocked, t.common.error, t.common.recoverDrafts]);
+  }, [isUnlocked, t.common.error, t.common.recoverDrafts, t.common.draftRecoveryFailed]);
 
   // Track user activity to reset the idle lock timer
   useEffect(() => {

@@ -16,21 +16,29 @@ export function getEditorDraft(noteId: string): EditorDraft | undefined {
   return drafts.get(noteId)?.draft;
 }
 
-function scheduleCheckpoint() {
+async function checkpointDrafts() {
+  await Promise.all([...drafts.values()].map(async entry => {
+    const job = entry.checkpoint;
+    if (!job) return;
+    try {
+      await job();
+      entry.checkpoint = undefined;
+    } catch (error) {
+      console.error('Draft checkpoint failed:', error);
+    }
+  }));
+}
+
+function scheduleCheckpoint(delay = 250) {
   if (checkpointTimer || writing || checkpointing) return;
   if (![...drafts.values()].some(entry => entry.checkpoint)) return;
   checkpointTimer = setTimeout(() => {
     checkpointTimer = null;
-    const jobs = [...drafts.values()].flatMap(entry => {
-      const job = entry.checkpoint;
-      entry.checkpoint = undefined;
-      return job ? [Promise.resolve().then(job).catch(error => console.error('Draft checkpoint failed:', error))] : [];
-    });
-    checkpointing = Promise.all(jobs).then(() => {
+    checkpointing = checkpointDrafts().finally(() => {
       checkpointing = null;
-      scheduleCheckpoint();
+      scheduleCheckpoint(1000);
     });
-  }, 250);
+  }, delay);
 }
 
 export function stageEditorSave(noteId: string, draft: EditorDraft, save: EditorFlushHandler, checkpoint?: EditorFlushHandler) {
@@ -44,6 +52,8 @@ async function writeDrafts() {
   if (checkpointing) await checkpointing;
   while (drafts.size > 0) {
     const [noteId, pending] = drafts.entries().next().value!;
+    if (pending.checkpoint) await checkpointDrafts();
+    if (drafts.get(noteId) !== pending) continue;
     await pending.save();
     if (drafts.get(noteId) === pending) drafts.delete(noteId);
   }

@@ -1,6 +1,7 @@
 export const zhCN = {
   // 通用
   common: {
+    draftRecoveryFailed: '有 {count} 篇草稿未能恢复，已保留，可在下次解锁时重试。',
     save: '保存',
     cancel: '取消',
     confirm: '确认',

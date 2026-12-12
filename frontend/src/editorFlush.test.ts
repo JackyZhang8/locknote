@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { flushEditor, getEditorDraft, runAfterEditorSave, stageEditorSave } from './editorFlush.js';
 
+test('an immediate flush checkpoints a pending edit before attempting the final save', async () => {
+  const events: string[] = [];
+  stageEditorSave('immediate', { title: '', content: 'new' }, async () => {
+    events.push('save');
+  }, async () => { events.push('checkpoint'); });
+  await flushEditor();
+  assert.deepEqual(events, ['checkpoint', 'save']);
+});
+
 test('a pending checkpoint finishes before the final note write', async () => {
   const events: string[] = [];
   let finish!: () => void;

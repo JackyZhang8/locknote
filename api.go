@@ -60,15 +60,7 @@ func (a *App) ListDraftIDs() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	drafts, err := core.Notes().ListDrafts()
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, 0, len(drafts))
-	for _, draft := range drafts {
-		ids = append(ids, draft.ID)
-	}
-	return ids, nil
+	return core.Notes().DraftIDs()
 }
 
 func (a *App) RecoverDraft(id string) error {

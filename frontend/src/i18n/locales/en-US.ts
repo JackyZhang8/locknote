@@ -3,6 +3,7 @@ import type { Translations } from './zh-CN';
 export const enUS: Translations = {
   // Common
   common: {
+    draftRecoveryFailed: 'Could not recover {count} drafts. They were kept for retry on the next unlock.',
     save: 'Save',
     cancel: 'Cancel',
     confirm: 'Confirm',

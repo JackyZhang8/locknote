@@ -3,6 +3,7 @@ import type { Translations } from './zh-CN';
 export const zhTW: Translations = {
   // 通用
   common: {
+    draftRecoveryFailed: '有 {count} 篇草稿未能還原，已保留，可於下次解鎖時重試。',
     save: '儲存',
     cancel: '取消',
     confirm: '確認',

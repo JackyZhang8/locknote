@@ -9,6 +9,58 @@ import (
 	"testing"
 )
 
+func TestRecoverDraftAfterProcessExit(t *testing.T) {
+	const password = "original-pass"
+	if dir := os.Getenv("LOCKNOTE_TEST_DRAFT_DIR"); dir != "" {
+		vault, err := New(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := vault.SetupPassword(password, "", "ABCDEFGHJKMNPQRS"); err != nil {
+			t.Fatal(err)
+		}
+		note, err := vault.Notes().Create("original", "saved")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := vault.Notes().SaveDraft(note.ID, "edited", "pending"); err != nil {
+			t.Fatal(err)
+		}
+		os.Exit(74)
+	}
+	dir := t.TempDir()
+	child := exec.Command(os.Args[0], "-test.run=^TestRecoverDraftAfterProcessExit$")
+	child.Env = append(os.Environ(), "LOCKNOTE_TEST_DRAFT_DIR="+dir)
+	output, err := child.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 74 {
+		t.Fatalf("child: %v %s", err, output)
+	}
+	vault, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer vault.Close()
+	if ok, err := vault.Unlock(password); err != nil || !ok {
+		t.Fatal(err)
+	}
+	ids, err := vault.Notes().DraftIDs()
+	if err != nil || len(ids) != 1 {
+		t.Fatal(ids, err)
+	}
+	if err := vault.Notes().RecoverDraft(ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.Notes().RecoverDraft(ids[0]); err == nil {
+		t.Fatal("duplicate recovery")
+	}
+	for _, query := range []string{"saved", "pending"} {
+		if results, err := vault.Notes().Search(query); err != nil || len(results) != 1 {
+			t.Fatal(query, results, err)
+		}
+	}
+}
+
 type interruptedIndex struct{ backup.Index }
 
 func (interruptedIndex) RestoreBackupIndex(string, []byte) error {

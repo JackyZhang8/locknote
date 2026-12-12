@@ -212,6 +212,36 @@ func TestConditionalSavePreservesNewerContent(t *testing.T) {
 	}
 }
 
+func TestRecoverDraftWithDamagedSibling(t *testing.T) {
+	service := newTestNotesService(t)
+	if err := service.db.SaveDraft("broken", "one", []byte("invalid")); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.SaveDraft("two", "title", "survived"); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := service.DraftIDs()
+	if err != nil || len(ids) != 2 {
+		t.Fatal(ids, err)
+	}
+	if err := service.RecoverDraft(ids[0]); err == nil {
+		t.Fatal("accepted damaged draft")
+	}
+	if err := service.RecoverDraft(ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	if remaining, err := service.DraftIDs(); err != nil || len(remaining) != 1 || remaining[0] != "broken" {
+		t.Fatal(remaining, err)
+	}
+	if _, err := service.ListDrafts(); err == nil {
+		t.Fatal("reference checks must fail closed")
+	}
+	service.SetMasterKey(nil)
+	if _, err := service.DraftIDs(); err == nil {
+		t.Fatal("listed while locked")
+	}
+}
+
 func TestEncryptedDraftRecovery(t *testing.T) {
 	service := newTestNotesService(t)
 	note, err := service.Create("saved", "original")
