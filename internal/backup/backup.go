@@ -43,9 +43,10 @@ var (
 )
 
 type Service struct {
-	dataDir string
-	index   Index
-	db      *database.DB
+	freeBytes func(string) (uint64, error)
+	dataDir   string
+	index     Index
+	db        *database.DB
 }
 
 type Index interface {
@@ -96,14 +97,14 @@ func (s *Service) ExtractBackupToTemp(inputPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := extractZip(inputPath, tempDir); err != nil {
+	if err := s.extractZip(inputPath, tempDir); err != nil {
 		_ = os.RemoveAll(tempDir)
 		return "", err
 	}
 	return tempDir, nil
 }
 
-func extractZip(inputPath, destinationDir string) error {
+func (s *Service) extractZip(inputPath, destinationDir string) error {
 	reader, err := zip.OpenReader(inputPath)
 	if err != nil {
 		return err
@@ -128,6 +129,9 @@ func extractZip(inputPath, destinationDir string) error {
 		}
 		if maxZipFileSize < 0 || file.UncompressedSize64 > uint64(maxZipFileSize) {
 			return fmt.Errorf("file %s exceeds size limit (%d bytes)", file.Name, maxZipFileSize)
+		}
+		if _, err := s.checkSpace(destinationDir, file.UncompressedSize64); err != nil {
+			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(destination), 0700); err != nil {
 			return err
@@ -246,7 +250,7 @@ func (s *Service) createBackup(outputPath, marker string, progress func(int)) er
 		return errors.Join(err, zipFile.Close())
 	}
 
-	zipWriter := zip.NewWriter(zipFile)
+	zipWriter := zip.NewWriter(&guardedWriter{service: s, dir: filepath.Dir(outputPath), output: zipFile})
 	if err := zipWriter.SetComment(marker); err != nil {
 		return errors.Join(err, zipFile.Close())
 	}
@@ -433,6 +437,7 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 		return finishRollback(snapshotDir, cause, rollbackErr)
 	}
 
+	var rollbackSpace uint64
 	err = filepath.Walk(tempDir, func(path string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -452,7 +457,12 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 			return err
 		}
 		snapshotPath := filepath.Join(snapshotDir, relPath)
-		if _, err := os.Stat(destination); err == nil {
+		if original, err := os.Stat(destination); err == nil {
+			originalSize := uint64(original.Size())
+			rollbackSpace = max(rollbackSpace, originalSize)
+			if _, err := s.checkSpace(s.dataDir, originalSize+rollbackSpace+uint64(info.Size())); err != nil {
+				return err
+			}
 			if err := os.MkdirAll(filepath.Dir(snapshotPath), 0700); err != nil {
 				return err
 			}
@@ -482,6 +492,9 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 			}
 			snapshots[destination] = snapshotPath
 		} else if os.IsNotExist(err) {
+			if _, err := s.checkSpace(s.dataDir, rollbackSpace+uint64(info.Size())); err != nil {
+				return err
+			}
 			newFiles[destination] = true
 		} else {
 			return err

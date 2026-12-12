@@ -3,6 +3,7 @@ package backup
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,63 @@ import (
 
 	"locknote/internal/crypto"
 )
+
+func TestLowSpacePreservesArchiveAndRejectsExtraction(t *testing.T) {
+	service := NewService(t.TempDir())
+	targetDir := t.TempDir()
+	target := filepath.Join(targetDir, "saved.zip")
+	writeTestZip(t, target, []zipTestEntry{{"notes/a.enc", []byte("old")}})
+	before, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.freeBytes = func(string) (uint64, error) { return spaceReserve, nil }
+	if err := service.CreateBackup(target); !errors.Is(err, ErrLowSpace) {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(target)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("old archive changed", err)
+	}
+	if entries, err := os.ReadDir(targetDir); err != nil || len(entries) != 1 {
+		t.Fatal(entries, err)
+	}
+	if _, err := service.ExtractBackupToTemp(target); !errors.Is(err, ErrLowSpace) {
+		t.Fatal(err)
+	}
+}
+
+func TestLowSpaceRejectsRestoreBeforeOverwrite(t *testing.T) {
+	dir := t.TempDir()
+	service := NewService(dir)
+	service.freeBytes = func(path string) (uint64, error) {
+		if path == dir {
+			return spaceReserve + 1, nil
+		}
+		return 1 << 30, nil
+	}
+	key := bytes.Repeat([]byte{4}, 32)
+	cipher := crypto.NewService()
+	raw, err := cipher.Encrypt(key, []byte("new"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "restore.zip")
+	writeTestZip(t, archive, []zipTestEntry{{"notes/a.enc", raw}})
+	if err := os.Mkdir(filepath.Join(dir, "notes"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "notes", "a.enc")
+	if err := os.WriteFile(path, []byte("live"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.RestoreBackup(archive, cipher, key); !errors.Is(err, ErrLowSpace) {
+		t.Fatal(err)
+	}
+	if content, err := os.ReadFile(path); err != nil || string(content) != "live" {
+		t.Fatal(string(content), err)
+	}
+}
 
 func TestRollbackFailurePreservesSnapshot(t *testing.T) {
 	service := NewService(t.TempDir())
