@@ -129,7 +129,7 @@ export function ResetPasswordWithDataKey(arg1:string,arg2:string,arg3:string):Pr
 
 export function RestoreAttachment(arg1:string):Promise<void>;
 
-export function RestoreBackup():Promise<void>;
+export function RestoreBackup():Promise<boolean>;
 
 export function RestoreNote(arg1:string):Promise<void>;
 

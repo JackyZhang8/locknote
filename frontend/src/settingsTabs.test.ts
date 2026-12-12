@@ -22,6 +22,10 @@ const zhSource = readFileSync('src/i18n/locales/zh-CN.ts', 'utf8');
 const enSource = readFileSync('src/i18n/locales/en-US.ts', 'utf8');
 const zhTWSource = readOptionalFile('src/i18n/locales/zh-TW.ts');
 
+test('cancelled restore exits before refreshing notes or reporting success', () => {
+  assert.equal(backupSource.includes('if (!await App.RestoreBackup()) return;'), true);
+});
+
 test('sidebar no longer exposes backup or trash as primary navigation items', () => {
   assert.equal(/id:\s*'backup'/.test(sidebarSource), false);
   assert.equal(/id:\s*'trash'/.test(sidebarSource), false);

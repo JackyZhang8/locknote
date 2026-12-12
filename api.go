@@ -427,10 +427,10 @@ func (a *App) CreateBackup() (string, error) {
 	return savePath, nil
 }
 
-func (a *App) RestoreBackup() error {
+func (a *App) RestoreBackup() (bool, error) {
 	c, coreErr := a.coreOrErr()
 	if coreErr != nil {
-		return coreErr
+		return false, coreErr
 	}
 
 	a.UpdateActivity()
@@ -441,14 +441,12 @@ func (a *App) RestoreBackup() error {
 			{DisplayName: "ZIP 文件", Pattern: "*.zip"},
 		},
 	})
-	if err != nil {
-		return err
-	}
-	if openPath == "" {
-		return nil
+	if err != nil || openPath == "" {
+		return false, err
 	}
 
-	return c.RestoreBackup(openPath)
+	err = c.RestoreBackup(openPath)
+	return err == nil, err
 }
 
 func (a *App) ImportBackupWithKey(dataKey string) (int, error) {

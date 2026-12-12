@@ -58,7 +58,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
     setMessage(null);
 
     try {
-      await App.RestoreBackup();
+      if (!await App.RestoreBackup()) return;
       const notesList = await App.ListNotes();
       setNotes(notesList || []);
       setMessage({ type: 'success', text: t.backup.restoreSuccess });
