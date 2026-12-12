@@ -433,6 +433,50 @@ func (s *Service) getData(id string) (*Attachment, []byte, error) {
 	return attachmentFromMeta(meta), plaintext, nil
 }
 
+func (s *Service) OrphanThumbnails(remove bool) (int, error) {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
+	key, err := s.getMasterKey()
+	if err != nil {
+		return 0, err
+	}
+	defer clear(key)
+	ids, err := s.db.AllAttachmentIDs()
+	if err != nil {
+		return 0, err
+	}
+	count := 0
+	err = filepath.WalkDir(filepath.Join(s.dataDir, "attachments"), func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".thumb.enc") {
+			return nil
+		}
+		id := strings.TrimSuffix(entry.Name(), ".thumb.enc")
+		parsed, err := uuid.Parse(id)
+		if err != nil || parsed.String() != id || ids[id] || path != filepath.Join(s.dataDir, buildThumbnailCipherPath(id)) {
+			return nil
+		}
+		if _, err := os.Lstat(filepath.Join(s.dataDir, buildCipherPath(id))); !os.IsNotExist(err) {
+			return err
+		}
+		if remove {
+			s.mu.RLock()
+			defer s.mu.RUnlock()
+			if !bytes.Equal(key, s.masterKey) {
+				return os.ErrPermission
+			}
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+		}
+		count++
+		return nil
+	})
+	return count, err
+}
+
 func (s *Service) ListImages() ([]*Attachment, error) {
 	items, err := s.db.ListAttachments()
 	if err != nil {

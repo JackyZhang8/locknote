@@ -330,6 +330,9 @@ export const enUS: Translations = {
 
   // Backup
   backup: {
+    cleanThumbnails: 'Clean up orphan thumbnails',
+    cleanConfirm: 'Delete {count} cached thumbnails with no original file or attachment record?',
+    cleaned: 'Orphan thumbnails removed: {count}.',
     compact: 'Check database space',
     freePages: 'Unused database pages: about {count} KiB.',
     compactConfirm: 'Compact the database to reclaim space? Writes will pause. Keep the app open.',

@@ -134,6 +134,23 @@ func (d *DB) GetAttachment(id string) (*AttachmentMeta, error) {
 	return &a, nil
 }
 
+func (d *DB) AllAttachmentIDs() (map[string]bool, error) {
+	rows, err := d.db.Query(`SELECT id FROM attachments`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := make(map[string]bool)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids[id] = true
+	}
+	return ids, rows.Err()
+}
+
 func (d *DB) ListAttachments() ([]*AttachmentMeta, error) {
 	rows, err := d.db.Query(`
 		SELECT a.id, a.original_name, a.mime_type, a.size, COALESCE(a.width, 0), COALESCE(a.height, 0),

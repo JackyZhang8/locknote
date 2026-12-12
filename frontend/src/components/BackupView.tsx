@@ -70,6 +70,21 @@ export function BackupView({ embedded = false }: BackupViewProps) {
     };
   }, [showRestoreConfirm]);
 
+  const cleanupThumbnails = async () => {
+    setLoading('thumbnails');
+    setMessage(null);
+    try {
+      const count = await App.OrphanThumbnails(false);
+      if (count && !window.confirm(formatMessage(t.backup.cleanConfirm, { count }))) return;
+      const removed = count ? await App.OrphanThumbnails(true) : 0;
+      setMessage({ type: 'success', text: formatMessage(t.backup.cleaned, { count: removed }) });
+    } catch (error) {
+      setMessage({ type: 'error', text: String(error) });
+    } finally {
+      setLoading(null);
+    }
+  };
+
   const maintainDatabase = async () => {
     setLoading('compact');
     setMessage(null);
@@ -205,6 +220,9 @@ export function BackupView({ embedded = false }: BackupViewProps) {
 
       <div className={embedded ? '' : 'flex-1 overflow-y-auto p-6'}>
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3 border-b border-gray-200 pb-3">
+          <button type="button" onClick={cleanupThumbnails} disabled={loading !== null} className="text-sm text-accent disabled:opacity-50">
+            {loading === 'thumbnails' ? t.common.loading : t.backup.cleanThumbnails}
+          </button>
           <button type="button" onClick={maintainDatabase} disabled={loading !== null} className="text-sm text-accent disabled:opacity-50">
             {loading === 'compact' ? t.common.loading : t.backup.compact}
           </button>

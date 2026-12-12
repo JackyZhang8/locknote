@@ -25,6 +25,8 @@ export function ConfirmClose():Promise<void>;
 
 export function Diagnostics(clearLog:boolean):Promise<Array<{action:string;ok:boolean;at:number}>>;
 
+export function OrphanThumbnails(remove:boolean):Promise<number>;
+
 export function MaintainDatabase(compact:boolean):Promise<number>;
 
 export function AutomaticBackupEnabled():Promise<boolean>;

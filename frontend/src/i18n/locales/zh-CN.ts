@@ -328,6 +328,9 @@ export const zhCN = {
 
   // 备份
   backup: {
+    cleanThumbnails: '清理孤立缩略图',
+    cleanConfirm: '删除 {count} 个已无原图和附件记录的缩略图缓存？',
+    cleaned: '已清理 {count} 个孤立缩略图。',
     compact: '数据库空间检查',
     freePages: '数据库空闲页约占 {count} KiB。',
     compactConfirm: '压缩数据库以回收空间？期间将暂停写入，请勿退出应用。',

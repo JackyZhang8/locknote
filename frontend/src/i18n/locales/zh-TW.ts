@@ -330,6 +330,9 @@ export const zhTW: Translations = {
 
   // 備份
   backup: {
+    cleanThumbnails: '清理孤立縮圖',
+    cleanConfirm: '刪除 {count} 個已無原圖和附件記錄的縮圖快取？',
+    cleaned: '已清理 {count} 個孤立縮圖。',
     compact: '資料庫空間檢查',
     freePages: '資料庫閒置頁面約佔 {count} KiB。',
     compactConfirm: '壓縮資料庫以回收空間？期間將暫停寫入，請勿退出應用程式。',

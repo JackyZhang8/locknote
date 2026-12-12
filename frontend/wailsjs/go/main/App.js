@@ -40,6 +40,8 @@ export function RunAutomaticBackup() { return window.go.main.App.RunAutomaticBac
 
 export function Diagnostics(clearLog) { return window.go.main.App.Diagnostics(clearLog); }
 
+export function OrphanThumbnails(remove) { return window.go.main.App.OrphanThumbnails(remove); }
+
 export function MaintainDatabase(compact) { return window.go.main.App.MaintainDatabase(compact); }
 
 export function CheckHealth() {
