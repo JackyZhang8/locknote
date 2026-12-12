@@ -11,14 +11,20 @@ import (
 	"strings"
 )
 
+type imageFingerprint struct {
+	cipherHash [sha256.Size]byte
+	digest     string
+}
+
 type HealthReport struct {
-	DatabaseOK  bool `json:"databaseOK"`
-	Notes       int  `json:"notes"`
-	History     int  `json:"history"`
-	Images      int  `json:"images"`
-	Missing     int  `json:"missing"`
-	Damaged     int  `json:"damaged"`
-	BrokenLinks int  `json:"brokenLinks"`
+	reusedImages int
+	DatabaseOK   bool `json:"databaseOK"`
+	Notes        int  `json:"notes"`
+	History      int  `json:"history"`
+	Images       int  `json:"images"`
+	Missing      int  `json:"missing"`
+	Damaged      int  `json:"damaged"`
+	BrokenLinks  int  `json:"brokenLinks"`
 }
 
 func (s *Service) CheckHealth() (HealthReport, error) {
@@ -75,7 +81,10 @@ func (s *Service) scanHealth(links map[string]bool) (HealthReport, error) {
 	if err != nil {
 		return report, err
 	}
-	images := make(map[string]bool)
+	s.mu.RLock()
+	previous := s.verifiedImages
+	s.mu.RUnlock()
+	images := make(map[string]imageFingerprint)
 	err = s.db.VisitContent(func(kind, id, path, digest string) error {
 		s.mu.RLock()
 		unlocked := bytes.Equal(s.masterKey, key)
@@ -103,6 +112,15 @@ func (s *Service) scanHealth(links map[string]bool) (HealthReport, error) {
 		if err != nil {
 			return err
 		}
+		var fingerprint imageFingerprint
+		if kind == "image" {
+			fingerprint = imageFingerprint{sha256.Sum256(raw), digest}
+			if cached, ok := previous[id]; ok && cached == fingerprint {
+				images[id] = cached
+				report.reusedImages++
+				return nil
+			}
+		}
 		plain, err := s.crypto.Decrypt(key, raw)
 		if err != nil {
 			report.Damaged++
@@ -114,7 +132,7 @@ func (s *Service) scanHealth(links map[string]bool) (HealthReport, error) {
 				report.Damaged++
 				return nil
 			}
-			images[id] = true
+			images[id] = fingerprint
 			return nil
 		}
 		var content NoteContent
@@ -129,9 +147,15 @@ func (s *Service) scanHealth(links map[string]bool) (HealthReport, error) {
 		return report, err
 	}
 	for id := range links {
-		if !images[id] {
+		if _, ok := images[id]; !ok {
 			report.BrokenLinks++
 		}
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !bytes.Equal(s.masterKey, key) {
+		return HealthReport{}, errors.New("not unlocked")
+	}
+	s.verifiedImages = images
 	return report, nil
 }

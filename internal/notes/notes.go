@@ -27,15 +27,16 @@ import (
 )
 
 type Service struct {
-	searchID     string
-	stopSearch   context.CancelFunc
-	draftSession string
-	db           *database.DB
-	dataDir      string
-	crypto       *crypto.Service
-	masterKey    []byte
-	mu           sync.RWMutex
-	cacheMu      sync.Mutex
+	verifiedImages map[string]imageFingerprint
+	searchID       string
+	stopSearch     context.CancelFunc
+	draftSession   string
+	db             *database.DB
+	dataDir        string
+	crypto         *crypto.Service
+	masterKey      []byte
+	mu             sync.RWMutex
+	cacheMu        sync.Mutex
 	// contentCache 是解密后正文的 LRU 缓存，用于加速列表与搜索。
 	contentCache map[string]*list.Element
 	cacheOrder   *list.List
@@ -173,6 +174,7 @@ func NewService(db *database.DB, dataDir string) *Service {
 func (s *Service) SetMasterKey(key []byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.verifiedImages = nil
 	if s.stopSearch != nil {
 		s.stopSearch()
 		s.stopSearch = nil

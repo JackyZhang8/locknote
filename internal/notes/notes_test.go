@@ -37,6 +37,49 @@ func TestSearchRequestCancellation(t *testing.T) {
 	}
 }
 
+func TestHealthReusesOnlyVerifiedImages(t *testing.T) {
+	service := newTestNotesService(t)
+	raw, err := service.crypto.Encrypt(service.masterKey, []byte("image"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(service.dataDir, "pic.enc")
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.db.CreateAttachment(&database.AttachmentMeta{ID: "pic", CipherPath: "pic.enc", CreatedAt: time.Now(), UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	for expected := range 2 {
+		report, err := service.CheckHealth()
+		if err != nil || report.reusedImages != expected || report.Damaged != 0 {
+			t.Fatal(report, err)
+		}
+	}
+	service.SetMasterKey(nil)
+	if len(service.verifiedImages) != 0 {
+		t.Fatal("lock retained image checks")
+	}
+	service.SetMasterKey(bytes.Repeat([]byte{6}, 32))
+	if _, err := service.CheckHealth(); err != nil {
+		t.Fatal(err)
+	}
+	raw[len(raw)-1] ^= 1
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if report, err := service.CheckHealth(); err != nil || report.Damaged != 1 || report.reusedImages != 0 {
+		t.Fatal(report, err)
+	}
+}
+
 func TestHealthReadsActualFiles(t *testing.T) {
 	service := newTestNotesService(t)
 	for _, name := range []string{"missing", "bad", "ok"} {
