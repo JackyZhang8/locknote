@@ -38,6 +38,8 @@ export function AutomaticBackupEnabled() { return window.go.main.App.AutomaticBa
 export function SetAutomaticBackup(enabled) { return window.go.main.App.SetAutomaticBackup(enabled); }
 export function RunAutomaticBackup() { return window.go.main.App.RunAutomaticBackup(); }
 
+export function Diagnostics(clearLog) { return window.go.main.App.Diagnostics(clearLog); }
+
 export function CheckHealth() {
   return window['go']['main']['App']['CheckHealth']();
 }

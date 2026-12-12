@@ -22,6 +22,7 @@ import (
 
 // App 是桌面端应用壳，持有 core 并处理桌面专属逻辑（窗口事件等）
 type App struct {
+	diagnostics       diagnosticLog
 	ctx               context.Context
 	core              *core.Core
 	coreReady         chan struct{}

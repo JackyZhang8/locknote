@@ -459,7 +459,10 @@ func (a *App) RunAutomaticBackup() error {
 	if err != nil {
 		return err
 	}
-	_, err = vault.RunAutomaticBackup(time.Now())
+	created, err := vault.RunAutomaticBackup(time.Now())
+	if created || err != nil {
+		a.diagnostics.record("daily", err == nil)
+	}
 	return err
 }
 
@@ -469,7 +472,9 @@ func (a *App) CheckHealth() (notes.HealthReport, error) {
 		return notes.HealthReport{}, err
 	}
 	a.UpdateActivity()
-	return core.Notes().CheckHealth()
+	report, err := core.Notes().CheckHealth()
+	a.diagnostics.record("health", err == nil && report.DatabaseOK && report.Missing+report.Damaged+report.BrokenLinks == 0)
+	return report, err
 }
 
 func (a *App) CreateBackup() (string, error) {
@@ -495,6 +500,7 @@ func (a *App) CreateBackup() (string, error) {
 	}
 
 	err = c.Backup().CreateBackup(savePath)
+	a.diagnostics.record("createBackup", err == nil)
 	if err != nil {
 		return "", err
 	}
@@ -521,6 +527,7 @@ func (a *App) RestoreBackup() (bool, error) {
 	}
 
 	err = c.RestoreBackup(openPath)
+	a.diagnostics.record("restoreBackup", err == nil)
 	return err == nil, err
 }
 
@@ -545,7 +552,9 @@ func (a *App) ImportBackupWithKey(dataKey string) (int, error) {
 		return 0, nil
 	}
 
-	return c.Notes().ImportFromBackup(openPath, dataKey)
+	count, err := c.Notes().ImportFromBackup(openPath, dataKey)
+	a.diagnostics.record("importBackup", err == nil)
+	return count, err
 }
 
 func (a *App) ExportNoteAsMarkdown(noteID string) (string, error) {

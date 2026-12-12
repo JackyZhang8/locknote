@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Download, Upload, FileText, AlertCircle, Check, Key, ShieldCheck } from 'lucide-react';
+import { Download, Upload, FileText, AlertCircle, Check, Key, ShieldCheck, Trash2 } from 'lucide-react';
 import { useStore } from '../store';
 import { flushEditor } from '../editorFlush';
 import { formatMessage, useI18n } from '../i18n';
@@ -18,6 +18,16 @@ export function BackupView({ embedded = false }: BackupViewProps) {
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [importKey, setImportKey] = useState('');
   const [daily, setDaily] = useState<boolean | null>(null);
+  const [events, setEvents] = useState<Awaited<ReturnType<typeof App.Diagnostics>>>([]);
+  const [expanded, setExpanded] = useState(false);
+  const labels: Record<string, string> = { ...t.backup, daily: t.backup.dailyLabel };
+  useEffect(() => {
+    if (!expanded || loading) return;
+    let active = true;
+    App.Diagnostics(false).then(rows => { if (active) setEvents(rows.reverse()); })
+      .catch(() => { if (active) setMessage({ type: 'error', text: t.common.error }); });
+    return () => { active = false; };
+  }, [expanded, loading, t.common.error]);
   useEffect(() => {
     App.AutomaticBackupEnabled().then(setDaily).catch(() => setMessage({ type: 'error', text: t.common.error }));
   }, [t.common.error]);
@@ -191,6 +201,23 @@ export function BackupView({ embedded = false }: BackupViewProps) {
           </div>
         )}
 
+        <details className="mb-4 text-sm text-gray-600" onToggle={event => setExpanded(event.currentTarget.open)}>
+          <summary className="cursor-pointer">{t.backup.diagnostics}</summary>
+          <div className="mt-2 max-h-44 overflow-auto">
+            {!events.length && t.common.noData}
+            {events.map((entry, index) => (
+              <div className="flex flex-wrap gap-3 py-1" key={index}>
+                <time>{new Date(entry.at).toLocaleString()}</time>
+                <span>{labels[entry.action]}</span>
+                <span className={entry.ok ? 'text-green-700' : 'text-red-700'}>{entry.ok ? t.common.success : t.common.error}</span>
+              </div>
+            ))}
+          </div>
+          {!!events.length && <button className="flex items-center gap-1 mt-2" disabled={!!loading}
+            onClick={() => App.Diagnostics(true).then(setEvents).catch(() => setMessage({ type: 'error', text: t.common.error }))}>
+            <Trash2 size={14} />{t.common.clear}
+          </button>}
+        </details>
         <div className="grid gap-6 md:grid-cols-2">
           <div className="p-6 border border-gray-200 rounded-xl">
             <div className="flex items-center gap-3 mb-4">

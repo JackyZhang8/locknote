@@ -23,6 +23,8 @@ export function ConfirmAutoLock(arg1:number):Promise<void>;
 
 export function ConfirmClose():Promise<void>;
 
+export function Diagnostics(clearLog:boolean):Promise<Array<{action:string;ok:boolean;at:number}>>;
+
 export function AutomaticBackupEnabled():Promise<boolean>;
 export function SetAutomaticBackup(enabled:boolean):Promise<void>;
 export function RunAutomaticBackup():Promise<void>;
