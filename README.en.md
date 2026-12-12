@@ -78,7 +78,7 @@ npx tsc --noEmit
 npm test
 ```
 
-`npm test` compiles the tests with `tsconfig.test.json` into `.test-dist` and runs them with the Node built-in test runner; it must be run from the `frontend/` directory.
+Run `npm test` from `frontend/`. It discovers `src/*.test.ts`, compiles them into `.test-dist` with `tsconfig.test.json`, and runs them with Node’s built-in test runner. Use `.js` extensions on relative module imports in tests for NodeNext compatibility.
 
 From the repository root, run `go test ./internal/database -run '^$' -bench BenchmarkNoteScale -benchmem -benchtime=3x`. This uses 10,000 and 100,000 synthetic metadata rows in temporary SQLite databases. It measures the first and last 50-row pages (including total counts) and a full path scan, excluding setup, ciphertext reads, decryption and rendering.
 
@@ -185,10 +185,10 @@ sudo apt install libgtk-3-0 libwebkit2gtk-4.0-37
 locknote/
 ├── main.go                 # Entry
 ├── app.go                  # App core logic
-├── api.go                  # API methods
-├── api_diagram.go          # Desktop SVG export API
+├── api_*.go                # Wails desktop APIs grouped by domain
 ├── build.sh                # Multi-platform build helper
 ├── internal/
+│   ├── apperror/           # Application error codes and classification
 │   ├── attachments/        # Encrypted image attachments
 │   ├── backup/             # Backup service
 │   ├── core/               # Shared domain types
@@ -197,7 +197,7 @@ locknote/
 │   ├── fsutil/             # Atomic file writes
 │   ├── markdown/           # Markdown title extraction
 │   ├── notebooks/          # Notebook service
-│   ├── notes/              # Notes service
+│   ├── notes/              # Note storage, caching, lists, search, history and backup import
 │   ├── smartviews/         # Smart views
 │   ├── tags/               # Tags service
 │   ├── todos/              # Todo service
@@ -206,6 +206,7 @@ locknote/
 ├── tests/source/           # Cross-file source contract tests
 ├── frontend/
 │   ├── src/
+│   │   ├── appError.ts     # Application error handling and localization
 │   │   ├── components/     # React components
 │   │   ├── i18n/           # Localization resources
 │   │   ├── store/          # Zustand state

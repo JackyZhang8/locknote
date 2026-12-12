@@ -78,7 +78,7 @@ npx tsc --noEmit
 npm test
 ```
 
-`npm test` 会先用 `tsconfig.test.json` 把测试编译到 `.test-dist`，再用 Node 内置测试运行器执行；测试需要以 `frontend/` 为工作目录运行。
+在 `frontend/` 目录运行 `npm test`。它会自动纳入 `src/*.test.ts`，用 `tsconfig.test.json` 编译到 `.test-dist`，再用 Node 内置测试运行器执行。测试中的相对模块导入使用 `.js` 后缀，以兼容 NodeNext。
 
 在仓库根目录运行 `go test ./internal/database -run '^$' -bench BenchmarkNoteScale -benchmem -benchtime=3x`。基准在临时 SQLite 库中生成 1 万和 10 万条模拟元数据，测量每页 50 条的首页、末页（含总数查询）和全量路径遍历，不含建库、读取密文、解密或界面渲染。
 
@@ -183,10 +183,10 @@ sudo apt install libgtk-3-0 libwebkit2gtk-4.0-37
 locknote/
 ├── main.go                 # 应用入口
 ├── app.go                  # 应用核心逻辑
-├── api.go                  # API 方法
-├── api_diagram.go          # 桌面 SVG 导出接口
+├── api_*.go                # 按业务领域拆分的 Wails 桌面接口
 ├── build.sh                # 多平台构建脚本
 ├── internal/
+│   ├── apperror/           # 应用错误码与错误识别
 │   ├── attachments/        # 加密图片附件
 │   ├── backup/             # 备份服务
 │   ├── core/               # 共享领域类型
@@ -195,7 +195,7 @@ locknote/
 │   ├── fsutil/             # 原子文件写入
 │   ├── markdown/           # Markdown 标题提取
 │   ├── notebooks/          # 笔记本服务
-│   ├── notes/              # 笔记服务
+│   ├── notes/              # 笔记读写、缓存、列表、搜索、历史和备份导入
 │   ├── smartviews/         # 智能视图
 │   ├── tags/               # 标签服务
 │   ├── todos/              # 待办服务
@@ -204,6 +204,7 @@ locknote/
 ├── tests/source/           # 跨文件源码契约测试
 ├── frontend/
 │   ├── src/
+│   │   ├── appError.ts     # 应用错误识别与本地化
 │   │   ├── components/     # React 组件
 │   │   ├── i18n/           # 多语言资源
 │   │   ├── store/          # Zustand 状态管理
