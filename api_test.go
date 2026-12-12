@@ -1,10 +1,35 @@
 package main
 
 import (
+	"context"
+	"locknote/internal/core"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestShutdownDuringInitialization(t *testing.T) {
+	app := &App{dataDir: t.TempDir(), coreReady: make(chan struct{}), watcherStop: make(chan struct{})}
+	removed := 0
+	app.offReady = func() { removed++ }
+	app.startupTimer = time.AfterFunc(time.Hour, func() { t.Error("startup timer fired") })
+	app.startCoreInitialization(nil)
+	app.startWindowWatcherOnce()
+	app.shutdown(context.Background())
+	app.shutdown(context.Background())
+	app.startWindowWatcherOnce()
+	if removed != 1 || app.IsCoreReady() || app.getCoreIfReady() != nil || app.startupTimer.Stop() {
+		t.Fatal("resources survived shutdown")
+	}
+	if err := app.GetStartupError(); err != "" {
+		t.Fatal(err)
+	}
+	vault, err := core.New(app.dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vault.Close()
+}
 
 func TestWakeDetection(t *testing.T) {
 	var watcher sleepWatcher

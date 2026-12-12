@@ -29,7 +29,11 @@ type App struct {
 	coreInitErr       error
 	coreMu            sync.RWMutex
 	dataDir           string
-	windowWatcher     *time.Ticker
+	startupTimer      *time.Timer
+	offReady          func()
+	shutdownOnce      sync.Once
+	stopping          atomic.Bool
+	background        sync.WaitGroup
 	windowWatcherOnce sync.Once
 	windowShowOnce    sync.Once
 	watcherStop       chan struct{}
@@ -65,7 +69,7 @@ func (a *App) startup(ctx context.Context) {
 	a.watcherStop = make(chan struct{})
 	a.startCoreInitialization(ctx)
 
-	runtime.EventsOn(a.ctx, "frontend:ready", func(optionalData ...interface{}) {
+	a.offReady = runtime.EventsOn(a.ctx, "frontend:ready", func(optionalData ...interface{}) {
 		// 前端首屏已经完成首次渲染，这时再显示窗口，用户看到的第一帧就是启动页。
 		a.showWindowOnce()
 		a.startWindowWatcherOnce()
@@ -74,7 +78,7 @@ func (a *App) startup(ctx context.Context) {
 	// 兜底：前端脚本加载失败（或 WebView 极慢）时也要把窗口显示出来，
 	// 不能让用户对着一个"没有窗口"的应用干等。
 	// 此时 index.html 里的静态启动页已经能画出来了，不会是白屏。
-	time.AfterFunc(3*time.Second, func() {
+	a.startupTimer = time.AfterFunc(3*time.Second, func() {
 		a.showWindowOnce()
 		a.startWindowWatcherOnce()
 	})
@@ -82,7 +86,7 @@ func (a *App) startup(ctx context.Context) {
 
 func (a *App) showWindowOnce() {
 	a.windowShowOnce.Do(func() {
-		if a.ctx == nil {
+		if a.ctx == nil || a.stopping.Load() {
 			return
 		}
 		runtime.WindowShow(a.ctx)
@@ -90,6 +94,7 @@ func (a *App) showWindowOnce() {
 }
 
 func (a *App) startCoreInitialization(ctx context.Context) {
+	a.background.Add(1)
 	go func() {
 		c, err := core.New(a.dataDir)
 		if err != nil {
@@ -98,7 +103,8 @@ func (a *App) startCoreInitialization(ctx context.Context) {
 			a.coreInitErr = err
 			a.coreMu.Unlock()
 			close(a.coreReady)
-			if ctx != nil {
+			a.background.Done()
+			if ctx != nil && !a.stopping.Load() {
 				runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
 					Type:    runtime.ErrorDialog,
 					Title:   "LockNote",
@@ -115,10 +121,14 @@ func (a *App) startCoreInitialization(ctx context.Context) {
 		a.core.SetAutoLockRequest(a.requestAutoLock)
 		a.coreMu.Unlock()
 		close(a.coreReady)
+		a.background.Done()
 	}()
 }
 
 func (a *App) IsCoreReady() bool {
+	if a.stopping.Load() {
+		return false
+	}
 	select {
 	case <-a.coreReady:
 		a.coreMu.RLock()
@@ -144,6 +154,9 @@ func (a *App) GetStartupError() string {
 }
 
 func (a *App) getCoreIfReady() *core.Core {
+	if a.stopping.Load() {
+		return nil
+	}
 	select {
 	case <-a.coreReady:
 		a.coreMu.RLock()
@@ -167,18 +180,43 @@ func (a *App) coreOrErr() (*core.Core, error) {
 
 func (a *App) startWindowWatcherOnce() {
 	a.windowWatcherOnce.Do(func() {
-		a.startWindowWatcher()
+		if !a.stopping.Load() {
+			a.startWindowWatcher()
+		}
 	})
 }
 
 func (a *App) shutdown(ctx context.Context) {
-	a.stopWindowWatcher()
-	a.autoLockMu.Lock()
-	defer a.autoLockMu.Unlock()
-	a.lockNow()
-	if c := a.getCoreIfReady(); c != nil {
-		c.Close()
-	}
+	a.shutdownOnce.Do(func() {
+		a.stopping.Store(true)
+		if a.startupTimer != nil {
+			a.startupTimer.Stop()
+		}
+		if a.offReady != nil {
+			a.offReady()
+			a.offReady = nil
+		}
+		a.windowShowOnce.Do(func() {})
+		a.windowWatcherOnce.Do(func() {})
+		if a.watcherStop != nil {
+			close(a.watcherStop)
+		}
+		a.autoLockMu.Lock()
+		if a.autoLockTimer != nil {
+			a.autoLockTimer.Stop()
+			a.autoLockTimer = nil
+		}
+		a.autoLockMu.Unlock()
+		a.background.Wait()
+		a.coreMu.Lock()
+		vault := a.core
+		a.core = nil
+		a.coreMu.Unlock()
+		if vault != nil {
+			vault.Lock()
+			vault.Close()
+		}
+	})
 }
 
 func (a *App) beforeClose(ctx context.Context) bool {
@@ -195,30 +233,26 @@ func (a *App) ConfirmClose() {
 }
 
 func (a *App) startWindowWatcher() {
-	a.windowWatcher = time.NewTicker(500 * time.Millisecond)
+	ticker := time.NewTicker(500 * time.Millisecond)
 	stop := a.watcherStop
 	var watcher sleepWatcher
 	watcher.resumed(suspendedTime())
+	a.background.Add(1)
 	go func() {
+		defer a.background.Done()
+		defer ticker.Stop()
 		for {
 			select {
 			case <-stop:
 				return
-			case <-a.windowWatcher.C:
+			case <-ticker.C:
+				if a.stopping.Load() {
+					return
+				}
 				a.checkWindowState(watcher.resumed(suspendedTime()))
 			}
 		}
 	}()
-}
-
-func (a *App) stopWindowWatcher() {
-	if a.windowWatcher != nil {
-		a.windowWatcher.Stop()
-	}
-	if a.watcherStop != nil {
-		close(a.watcherStop)
-		a.watcherStop = nil
-	}
 }
 
 type sleepWatcher struct {
@@ -326,7 +360,7 @@ func (a *App) requestAutoLock() {
 func (a *App) ConfirmAutoLock(requestID int) {
 	a.autoLockMu.Lock()
 	defer a.autoLockMu.Unlock()
-	if a.autoLockTimer == nil || requestID != a.autoLockRequestID {
+	if a.stopping.Load() || a.autoLockTimer == nil || requestID != a.autoLockRequestID {
 		return
 	}
 	a.lockNow()

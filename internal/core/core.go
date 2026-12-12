@@ -131,15 +131,17 @@ func New(dataDir string) (*Core, error) {
 
 // Close 关闭 Core，释放资源
 func (c *Core) Close() {
+	c.setupMu.Lock()
+	defer c.setupMu.Unlock()
 	if c.db != nil {
 		c.db.Files.Lock()
 		defer c.db.Files.Unlock()
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.lockTimer != nil {
-		c.lockTimer.Stop()
-	}
+	c.clearSessionLocked()
+	c.lockCallback = nil
+	c.autoLockRequest = nil
 	if c.db != nil {
 		c.db.Close()
 	}
@@ -297,6 +299,8 @@ func (c *Core) resolveDataKey(displayKey string) ([]byte, bool, error) {
 
 // Unlock 使用密码解锁
 func (c *Core) Unlock(password string) (bool, error) {
+	c.setupMu.Lock()
+	defer c.setupMu.Unlock()
 	mp, err := c.db.GetMasterPassword()
 	if err != nil {
 		return false, err
@@ -332,7 +336,10 @@ func (c *Core) Unlock(password string) (bool, error) {
 func (c *Core) Lock() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.clearSessionLocked()
+}
 
+func (c *Core) clearSessionLocked() {
 	c.isUnlocked = false
 	if c.dataKey != nil {
 		for i := range c.dataKey {
@@ -345,6 +352,7 @@ func (c *Core) Lock() {
 	c.attachmentService.SetMasterKey(nil)
 	if c.lockTimer != nil {
 		c.lockTimer.Stop()
+		c.lockTimer = nil
 	}
 }
 

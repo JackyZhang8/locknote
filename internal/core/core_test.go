@@ -8,6 +8,19 @@ import (
 	"testing"
 )
 
+func TestCloseClearsSession(t *testing.T) {
+	vault := newTestCore(t)
+	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {
+		t.Fatal(err)
+	}
+	vault.SetAutoLockRequest(func() {})
+	vault.Close()
+	vault.Close()
+	if vault.IsUnlocked() || vault.dataKey != nil || vault.lockTimer != nil || vault.autoLockRequest != nil {
+		t.Fatal("closed vault retained session resources")
+	}
+}
+
 func TestMaintenanceProgress(t *testing.T) {
 	vault := newTestCore(t)
 	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {
