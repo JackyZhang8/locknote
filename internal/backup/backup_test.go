@@ -3,7 +3,9 @@ package backup
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +13,32 @@ import (
 
 	"locknote/internal/crypto"
 )
+
+func TestVerifyWrittenBackup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "archive.zip")
+	note := zipTestEntry{"notes/a.enc", []byte("cipher")}
+	index := zipTestEntry{indexName, []byte("index")}
+	want := map[string]string{note.name: fmt.Sprintf("%x", sha256.Sum256(note.data)), indexName: fmt.Sprintf("%x", sha256.Sum256(index.data))}
+	writeTestZip(t, path, []zipTestEntry{note, index})
+	if err := verifyWrittenBackup(path, "", want); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyWrittenBackup(path, dailyMarker, want); err == nil {
+		t.Fatal("lost daily marker")
+	}
+	for _, entries := range [][]zipTestEntry{{note}, {note, note}, {note, {indexName, []byte("other")}}, {{note.name, []byte("tamper")}, index}} {
+		writeTestZip(t, path, entries)
+		if err := verifyWrittenBackup(path, "", want); err == nil {
+			t.Fatal("accepted invalid entries", entries)
+		}
+	}
+	if err := os.Truncate(path, 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyWrittenBackup(path, "", want); err == nil {
+		t.Fatal("accepted truncated archive")
+	}
+}
 
 func TestRestoreExcludesVaultLock(t *testing.T) {
 	for _, name := range []string{".locknote.lock", ".LOCKNOTE.LOCK"} {

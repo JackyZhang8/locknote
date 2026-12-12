@@ -326,6 +326,7 @@ func (s *Service) createBackup(outputPath, marker string, progress func(int)) er
 			writer, err = zipWriter.Create(indexName)
 			if err == nil {
 				_, err = writer.Write(data)
+				digests[indexName] = fmt.Sprintf("%x", sha256.Sum256(data))
 			}
 		}
 	}
@@ -335,7 +336,43 @@ func (s *Service) createBackup(outputPath, marker string, progress func(int)) er
 	if err = errors.Join(err, zipFile.Close()); err != nil {
 		return err
 	}
+	if err := verifyWrittenBackup(zipFile.Name(), marker, digests); err != nil {
+		return fmt.Errorf("备份写后校验失败: %w", err)
+	}
 	return fsutil.Commit(zipFile.Name(), outputPath)
+}
+
+func verifyWrittenBackup(path, marker string, expected map[string]string) error {
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		return err
+	}
+	defer archive.Close()
+	if archive.Comment != marker || len(archive.File) != len(expected) {
+		return zip.ErrFormat
+	}
+	seen := make(map[string]bool, len(expected))
+	buffer := make([]byte, 64<<10)
+	for _, entry := range archive.File {
+		want, ok := expected[entry.Name]
+		if !ok || seen[entry.Name] || entry.UncompressedSize64 > uint64(maxZipFileSize) {
+			return zip.ErrFormat
+		}
+		seen[entry.Name] = true
+		reader, err := entry.Open()
+		if err != nil {
+			return err
+		}
+		hash := sha256.New()
+		written, copyErr := io.CopyBuffer(hash, io.LimitReader(reader, maxZipFileSize+1), buffer)
+		if err := errors.Join(copyErr, reader.Close()); err != nil {
+			return err
+		}
+		if uint64(written) != entry.UncompressedSize64 || fmt.Sprintf("%x", hash.Sum(nil)) != want {
+			return zip.ErrChecksum
+		}
+	}
+	return nil
 }
 
 func finishRollback(dir string, cause, rollbackErr error) error {
