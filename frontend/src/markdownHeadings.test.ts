@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { indexMarkdownHeadings } from './markdownHeadings.ts';
+import { indexMarkdownHeadings } from './markdownHeadings.js';
 const heading = (text: string, tagName = 'H2') => ({ id: '', textContent: text, tagName });
 
 test('TOC IDs are assigned to actual heading elements', () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeTextBytes, detectTextEncoding, getDroppedTextTitle, isSupportedTextFile } from './droppedTextFile.ts';
+import { decodeTextBytes, detectTextEncoding, getDroppedTextTitle, isSupportedTextFile } from './droppedTextFile.js';
 
 test('recognizes supported text extensions without relying on MIME type', () => {
   assert.equal(isSupportedTextFile('draft.MD'), true);
