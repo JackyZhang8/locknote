@@ -7,8 +7,10 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -543,7 +545,19 @@ func (d *DB) GetNote(id string) (*NoteMeta, error) {
 }
 
 func (d *DB) ListNotes(includeDeleted bool) ([]*NoteMeta, error) {
-	query := `SELECT id, cipher_path, created_at, updated_at, pinned, deleted_at, notebook_id, COALESCE(sort_order, 0), encrypted_title, encrypted_preview FROM notes`
+	return d.listNotes(includeDeleted, true)
+}
+
+func (d *DB) SearchMetadata() ([]*NoteMeta, error) {
+	return d.listNotes(false, false)
+}
+
+func (d *DB) listNotes(includeDeleted, previews bool) ([]*NoteMeta, error) {
+	columns := "NULL, NULL"
+	if previews {
+		columns = "encrypted_title, encrypted_preview"
+	}
+	query := `SELECT id, cipher_path, created_at, updated_at, pinned, deleted_at, notebook_id, COALESCE(sort_order, 0), ` + columns + ` FROM notes`
 	if !includeDeleted {
 		query += ` WHERE deleted_at IS NULL`
 	}
@@ -751,10 +765,18 @@ func (d *DB) GetNoteTags(noteID string) ([]*Tag, error) {
 }
 
 func (d *DB) GetNoteTagsBatch(noteIDs []string) (map[string][]*Tag, error) {
-	if len(noteIDs) == 0 {
-		return make(map[string][]*Tag), nil
+	result := make(map[string][]*Tag)
+	for batch := range slices.Chunk(noteIDs, 500) {
+		tags, err := d.getNoteTagsChunk(batch)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(result, tags)
 	}
+	return result, nil
+}
 
+func (d *DB) getNoteTagsChunk(noteIDs []string) (map[string][]*Tag, error) {
 	placeholders := make([]string, len(noteIDs))
 	args := make([]interface{}, len(noteIDs))
 	for i, id := range noteIDs {

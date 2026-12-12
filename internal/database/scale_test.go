@@ -6,6 +6,24 @@ import (
 	"testing"
 )
 
+func TestLargeTagBatch(t *testing.T) {
+	store, err := New(filepath.Join(t.TempDir(), "locknote.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if _, err := store.db.Exec(`INSERT INTO notes(id,cipher_path,created_at,updated_at) VALUES ('last','last.enc',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+		INSERT INTO tags(id,name) VALUES ('tag','needle'); INSERT INTO note_tags VALUES ('last','tag')`); err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, 40001)
+	ids[len(ids)-1] = "last"
+	tags, err := store.GetNoteTagsBatch(ids)
+	if err != nil || len(tags["last"]) != 1 || tags["last"][0].Name != "needle" {
+		t.Fatal(tags, err)
+	}
+}
+
 func BenchmarkNoteScale(bench *testing.B) {
 	for _, size := range []int{10_000, 100_000} {
 		bench.Run(fmt.Sprint(size), func(bench *testing.B) {

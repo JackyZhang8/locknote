@@ -709,7 +709,7 @@ func (s *Service) Search(query string) ([]*Note, error) {
 		return nil, err
 	}
 
-	metas, err := s.db.ListNotes(false)
+	metas, err := s.db.SearchMetadata()
 	if err != nil {
 		return nil, err
 	}
@@ -719,7 +719,10 @@ func (s *Service) Search(query string) ([]*Note, error) {
 	for i, meta := range metas {
 		noteIDs[i] = meta.ID
 	}
-	tagsByNoteID, _ := s.db.GetNoteTagsBatch(noteIDs)
+	tagsByNoteID, err := s.db.GetNoteTagsBatch(noteIDs)
+	if err != nil {
+		return nil, err
+	}
 
 	// 搜索需要解密全部笔记，串行在笔记较多时会有明显延迟。
 	// 这里用固定数量的 worker 并发解密，结果按 DB 顺序回填以保持排序稳定。
