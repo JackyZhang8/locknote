@@ -80,6 +80,12 @@ npm test
 
 `npm test` 会先用 `tsconfig.test.json` 把测试编译到 `.test-dist`，再用 Node 内置测试运行器执行；测试需要以 `frontend/` 为工作目录运行。
 
+在仓库根目录运行 `go test ./internal/database -run '^$' -bench BenchmarkNoteScale -benchmem -benchtime=3x`。基准在临时 SQLite 库中生成 1 万和 10 万条模拟元数据，测量每页 50 条的首页、末页（含总数查询）和全量路径遍历，不含建库、读取密文、解密或界面渲染。
+
+### 桌面端维护
+
+“设置 → 备份与恢复”提供只读健康检查及本次运行最近 50 条维护记录，仅在内存保存时间、操作类型和结果。自动备份默认关闭；启用后，解锁期间按本地日期每天备份一次已保存的数据，数据目录下的 `auto-backups` 保留最近 7 份自动归档。仅有回收站内容时跳过。请另存一份手动备份到其他设备，以防原磁盘损坏。
+
 ### Mermaid 流程图
 
 在 Markdown 中使用 `mermaid` 或 `flowchart` fenced code block 插入流程图。`flowchart` 标记可以在标记后指定方向，例如 `TD`、`LR`、`BT` 或 `RL`；未指定时默认使用 `TD`。

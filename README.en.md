@@ -80,6 +80,12 @@ npm test
 
 `npm test` compiles the tests with `tsconfig.test.json` into `.test-dist` and runs them with the Node built-in test runner; it must be run from the `frontend/` directory.
 
+From the repository root, run `go test ./internal/database -run '^$' -bench BenchmarkNoteScale -benchmem -benchtime=3x`. This uses 10,000 and 100,000 synthetic metadata rows in temporary SQLite databases. It measures the first and last 50-row pages (including total counts) and a full path scan, excluding setup, ciphertext reads, decryption and rendering.
+
+### Desktop maintenance
+
+Settings → Backup & Restore provides a read-only health check and the last 50 maintenance events for this session. Only the time, action and outcome are kept in memory. Automatic backups are off by default. When enabled, the unlocked app backs up saved data once per local day and keeps seven automatic archives under `auto-backups` in the data directory. It skips vaults with no active notes. Store a manual backup on another device to protect against disk failure.
+
 ### Mermaid Flowcharts
 
 Use a `mermaid` or `flowchart` fenced code block in Markdown. A `flowchart` fence can specify a direction after the marker, such as `TD`, `LR`, `BT`, or `RL`; `TD` is used when no direction is provided.
