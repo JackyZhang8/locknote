@@ -82,6 +82,8 @@ npm test
 
 From the repository root, run `go test ./internal/database -run '^$' -bench BenchmarkNoteScale -benchmem -benchtime=3x`. This uses 10,000 and 100,000 synthetic metadata rows in temporary SQLite databases. It measures the first and last 50-row pages (including total counts) and a full path scan, excluding setup, ciphertext reads, decryption and rendering.
 
+Soak test: `LOCKNOTE_SOAK_DURATION=5m go test ./internal/notes -run '^TestSearchMemorySoak$' -count=1 -v -timeout=7m`. It repeatedly searches, cancels, evicts and locks, checking cache bounds and cleanup. Post-GC Go heap growth from warm-up to the end is limited to 16 MiB. This does not measure WebView memory or total process memory.
+
 ### Desktop maintenance
 
 Settings → Backup & Restore provides a read-only health check and the last 50 maintenance events for this session. Only the time, action and outcome are kept in memory. Automatic backups are off by default. When enabled, the unlocked app backs up saved data once per local day and keeps seven automatic archives under `auto-backups` in the data directory. It skips vaults with no active notes. Store a manual backup on another device to protect against disk failure.

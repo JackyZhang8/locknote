@@ -82,6 +82,8 @@ npm test
 
 在仓库根目录运行 `go test ./internal/database -run '^$' -bench BenchmarkNoteScale -benchmem -benchtime=3x`。基准在临时 SQLite 库中生成 1 万和 10 万条模拟元数据，测量每页 50 条的首页、末页（含总数查询）和全量路径遍历，不含建库、读取密文、解密或界面渲染。
 
+持续负载测试：`LOCKNOTE_SOAK_DURATION=5m go test ./internal/notes -run '^TestSearchMemorySoak$' -count=1 -v -timeout=7m`。循环执行搜索、取消、缓存淘汰和锁定，检查缓存上限及清空结果，并比较预热后与结束时的 Go 堆内存（强制垃圾回收后，增长上限 16 MiB）。不测量桌面 WebView 或进程总内存。
+
 ### 桌面端维护
 
 “设置 → 备份与恢复”提供只读健康检查及本次运行最近 50 条维护记录，仅在内存保存时间、操作类型和结果。自动备份默认关闭；启用后，解锁期间按本地日期每天备份一次已保存的数据，数据目录下的 `auto-backups` 保留最近 7 份自动归档。仅有回收站内容时跳过。请另存一份手动备份到其他设备，以防原磁盘损坏。
