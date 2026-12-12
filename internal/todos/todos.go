@@ -2,6 +2,7 @@ package todos
 
 import (
 	"errors"
+	"locknote/internal/apperror"
 	"locknote/internal/crypto"
 	"locknote/internal/database"
 	"strings"
@@ -95,7 +96,7 @@ func (s *Service) getMasterKey() ([]byte, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.masterKey == nil {
-		return nil, errors.New("not unlocked")
+		return nil, apperror.ErrNotUnlocked
 	}
 	return append([]byte(nil), s.masterKey...), nil
 }

@@ -13,6 +13,13 @@ test('save responses only replace the same unchanged draft', () => {
   assert.equal(source.split('updateSelectedNote(updated)').length, 2);
 });
 
+test('only revision conflicts enter the conflict copy flow', () => {
+  assert.match(source, /if \(!selectedNote \|\| selectedNote !== draftSource\) return;/);
+  assert.match(source, /App\.UpdateNote\(selectedNote\.id, title, content, base\.revision\);\s*base\.revision = updated\.revision/);
+  assert.match(source, /if \(!isAppError\(error, 'EDIT_CONFLICT'\)\) throw error;\s*if \(!window\.confirm\(t\.editor\.saveConflict\)\) throw new Error\(t\.editor\.conflictPending\);/);
+  assert.match(source, /await App\.SaveConflictCopy\(selectedNote\.id, title, content\)/);
+});
+
 test('concurrent flushes serialize writes even when a new draft reverts to stored content', async () => {
   const events: string[] = [];
   let release!: () => void;

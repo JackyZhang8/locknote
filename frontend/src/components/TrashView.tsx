@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Trash2, RotateCcw, AlertTriangle, FileText, Image as ImageIcon } from 'lucide-react';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
+import { translateAppError } from '../appError';
 import { attachments, notes } from '../../wailsjs/go/models';
 import * as App from '../../wailsjs/go/main/App';
 
@@ -62,7 +63,7 @@ export function TrashView({ embedded = false }: TrashViewProps) {
       setNotes(notesList || []);
     } catch (error) {
       console.error('Failed to restore note:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 
@@ -73,7 +74,7 @@ export function TrashView({ embedded = false }: TrashViewProps) {
       setDeletedImages(images || []);
     } catch (error) {
       console.error('Failed to restore image:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 
@@ -106,7 +107,7 @@ export function TrashView({ embedded = false }: TrashViewProps) {
       }
     } catch (error) {
       console.error('Failed to delete trash item:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 

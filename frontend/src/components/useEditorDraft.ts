@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { isAppError, translateAppError } from '../appError';
 import { flushEditor, getEditorDraft, stageEditorSave } from '../editorFlush';
 import { useI18n } from '../i18n';
 import { useStore } from '../store';
@@ -55,12 +56,12 @@ export function useEditorDraft({ selectedNote, updateSelectedNote, setNotes, onN
       await flushEditor();
       return true;
     } catch (error) {
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
       return false;
     } finally {
       setIsSaving(false);
     }
-  }, [t.common.error]);
+  }, [t]);
 
   const cancelPendingSave = useCallback(() => {
     if (saveTimeoutRef.current) {
@@ -82,7 +83,7 @@ export function useEditorDraft({ selectedNote, updateSelectedNote, setNotes, onN
         updated = await App.UpdateNote(selectedNote.id, title, content, base.revision);
         base.revision = updated.revision ?? '';
       } catch (error) {
-        if (!String(error).includes('EDIT_CONFLICT')) throw error;
+        if (!isAppError(error, 'EDIT_CONFLICT')) throw error;
         if (!window.confirm(t.editor.saveConflict)) throw new Error(t.editor.conflictPending);
         updated = await App.GetNote(selectedNote.id);
         await App.SaveConflictCopy(selectedNote.id, title, content);

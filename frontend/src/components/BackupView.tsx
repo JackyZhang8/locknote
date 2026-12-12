@@ -3,6 +3,7 @@ import { Download, Upload, FileText, AlertCircle, Check, Key, ShieldCheck, Trash
 import { useStore } from '../store';
 import { flushEditor } from '../editorFlush';
 import { formatMessage, useI18n } from '../i18n';
+import { translateAppError } from '../appError';
 import * as App from '../../wailsjs/go/main/App';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 
@@ -79,7 +80,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
       const removed = count ? await App.OrphanThumbnails(true) : 0;
       setMessage({ type: 'success', text: formatMessage(t.backup.cleaned, { count: removed }) });
     } catch (error) {
-      setMessage({ type: 'error', text: String(error) });
+      setMessage({ type: 'error', text: translateAppError(error, t) });
     } finally {
       setLoading(null);
     }
@@ -99,7 +100,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
       const remaining = await App.MaintainDatabase(true);
       setMessage({ type: 'success', text: `${t.common.success} · ${report(remaining)}` });
     } catch (error) {
-      setMessage({ type: 'error', text: String(error) });
+      setMessage({ type: 'error', text: translateAppError(error, t) });
     } finally {
       setLoading(null);
     }
@@ -118,7 +119,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
         missing: report.missing, damaged: report.damaged, broken: report.brokenLinks,
       }) });
     } catch (error) {
-      setMessage({ type: 'error', text: `${t.common.error}: ${String(error)}` });
+      setMessage({ type: 'error', text: `${t.common.error}: ${translateAppError(error, t)}` });
     } finally {
       setLoading(null);
     }
@@ -135,7 +136,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
         setMessage({ type: 'success', text: `${t.backup.backupSuccess}：${path}` });
       }
     } catch (error) {
-      setMessage({ type: 'error', text: `${t.backup.backupFailed}：${String(error)}` });
+      setMessage({ type: 'error', text: `${t.backup.backupFailed}：${translateAppError(error, t)}` });
     } finally {
       setLoading(null);
     }
@@ -158,7 +159,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
       setNotes(notesList || []);
       setMessage({ type: 'success', text: t.backup.restoreSuccess });
     } catch (error) {
-      setMessage({ type: 'error', text: `${t.backup.restoreFailed}：${String(error)}` });
+      setMessage({ type: 'error', text: `${t.backup.restoreFailed}：${translateAppError(error, t)}` });
     } finally {
       setLoading(null);
     }
@@ -176,7 +177,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
         setMessage({ type: 'success', text: `${t.backup.importSuccess}：${note.title}` });
       }
     } catch (error) {
-      setMessage({ type: 'error', text: `${t.backup.importFailed}：${String(error)}` });
+      setMessage({ type: 'error', text: `${t.backup.importFailed}：${translateAppError(error, t)}` });
     } finally {
       setLoading(null);
     }
@@ -201,7 +202,7 @@ export function BackupView({ embedded = false }: BackupViewProps) {
       }
     } catch (error) {
       await App.ListNotes().then(notes => setNotes(notes || [])).catch(console.error);
-      setMessage({ type: 'error', text: `${t.backup.importFailed}：${String(error)}` });
+      setMessage({ type: 'error', text: `${t.backup.importFailed}：${translateAppError(error, t)}` });
     } finally {
       setLoading(null);
       setImportKey('');

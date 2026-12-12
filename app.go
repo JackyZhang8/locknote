@@ -6,8 +6,7 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	"locknote/internal/apperror"
 	"locknote/internal/core"
 	"locknote/internal/version"
 	"log"
@@ -98,7 +97,7 @@ func (a *App) startCoreInitialization(ctx context.Context) {
 	go func() {
 		c, err := core.New(a.dataDir)
 		if err != nil {
-			log.Printf("Failed to initialize core: %v", err)
+			log.Printf("Failed to initialize core: %s", apperror.PublicMessage(err))
 			a.coreMu.Lock()
 			a.coreInitErr = err
 			a.coreMu.Unlock()
@@ -108,7 +107,7 @@ func (a *App) startCoreInitialization(ctx context.Context) {
 				runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
 					Type:    runtime.ErrorDialog,
 					Title:   "LockNote",
-					Message: fmt.Sprintf("Failed to initialize: %v", err),
+					Message: "Failed to initialize: " + apperror.PublicMessage(err),
 				})
 			}
 			return
@@ -145,7 +144,7 @@ func (a *App) GetStartupError() string {
 		a.coreMu.RLock()
 		defer a.coreMu.RUnlock()
 		if a.coreInitErr != nil {
-			return a.coreInitErr.Error()
+			return apperror.PublicMessage(a.coreInitErr)
 		}
 		return ""
 	default:
@@ -173,7 +172,7 @@ func (a *App) getCoreIfReady() *core.Core {
 func (a *App) coreOrErr() (*core.Core, error) {
 	c := a.getCoreIfReady()
 	if c == nil {
-		return nil, errors.New("应用尚未就绪，请稍候重试")
+		return nil, apperror.ErrAppNotReady
 	}
 	return c, nil
 }

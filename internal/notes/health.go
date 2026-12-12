@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"locknote/internal/apperror"
 )
 
 type imageFingerprint struct {
@@ -94,7 +96,7 @@ func (s *Service) scanHealth(links map[string]bool, progress func(int)) (HealthR
 		unlocked := bytes.Equal(s.masterKey, key)
 		s.mu.RUnlock()
 		if !unlocked {
-			return errors.New("not unlocked")
+			return apperror.ErrNotUnlocked
 		}
 		switch kind {
 		case "image":
@@ -161,7 +163,7 @@ func (s *Service) scanHealth(links map[string]bool, progress func(int)) (HealthR
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !bytes.Equal(s.masterKey, key) {
-		return HealthReport{}, errors.New("not unlocked")
+		return HealthReport{}, apperror.ErrNotUnlocked
 	}
 	s.verifiedImages = images
 	return report, nil

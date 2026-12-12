@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, Check, ChevronDown, Clock, Folder, Globe, HardDrive, Info, Key, Monitor, Moon, Palette, Settings, Trash2, type LucideIcon } from 'lucide-react';
 import { useStore } from '../store';
 import { formatMessage, useI18n, type Language } from '../i18n';
+import { translateAppError } from '../appError';
 import { themeOptions, useTheme } from '../theme';
 import { BackupView } from './BackupView';
 import { TrashView } from './TrashView';
@@ -122,7 +123,7 @@ export function SettingsView() {
       setMessage({ type: 'success', text: t.settings.saved });
       setShowAutoLockDialog(false);
     } catch (error) {
-      setMessage({ type: 'error', text: `${t.settings.saveFailed}：${String(error)}` });
+      setMessage({ type: 'error', text: `${t.settings.saveFailed}：${translateAppError(error, t)}` });
     } finally {
       setSaving(false);
     }
@@ -148,7 +149,7 @@ export function SettingsView() {
       setMessage({ type: 'success', text: t.settings.passwordChanged });
       closeChangePasswordDialog();
     } catch (error) {
-      setMessage({ type: 'error', text: `${t.settings.passwordChangeFailed}：${String(error)}` });
+      setMessage({ type: 'error', text: `${t.settings.passwordChangeFailed}：${translateAppError(error, t)}` });
     } finally {
       setChangingPassword(false);
     }

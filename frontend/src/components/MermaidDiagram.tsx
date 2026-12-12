@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Download, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { ExportDiagramSVG } from '../../wailsjs/go/main/App';
 import { useI18n } from '../i18n';
+import { translateAppError } from '../appError';
 import { renderMermaid } from '../mermaid';
 
 const MIN_SCALE = 0.25;
@@ -65,7 +66,7 @@ export function MermaidDiagram({ code }: { code: string }) {
       const path = await ExportDiagramSVG(svg);
       if (path) setSaved(true);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error));
+      setSaveError(translateAppError(error, t));
     } finally {
       setSaving(false);
     }

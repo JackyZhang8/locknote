@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Eye, EyeOff, AlertCircle, HelpCircle, Key } from 'lucide-react';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
+import { translateAppError } from '../appError';
 import appIcon from '../assets/app-icon.png';
 import * as App from '../../wailsjs/go/main/App';
 
@@ -35,7 +36,7 @@ export function LockScreen() {
         setError(t.auth.wrongPassword);
       }
     } catch (err) {
-      setError(`${t.auth.unlockFailed}：${String(err)}`);
+      setError(`${t.auth.unlockFailed}：${translateAppError(err, t)}`);
     } finally {
       setLoading(false);
     }
@@ -70,7 +71,7 @@ export function LockScreen() {
       await App.ResetPasswordWithDataKey(dataKey, newPassword, newHint);
       setUnlocked(true);
     } catch (err) {
-      setError(`${t.auth.resetFailed}：${String(err)}`);
+      setError(`${t.auth.resetFailed}：${translateAppError(err, t)}`);
     } finally {
       setLoading(false);
     }

@@ -1,6 +1,31 @@
-import type { Translations } from './zh-CN';
+import type { Translations } from './zh-CN.js';
 
 export const enUS: Translations = {
+  appErrors: {
+    APP_NOT_READY: 'The app is not ready yet. Try again shortly.',
+    NOT_UNLOCKED: 'Unlock the vault first.',
+    VAULT_BUSY: 'Another instance has this vault open. Close it first.',
+    VAULT_EXISTS: 'This vault already exists. Unlock it or reset the password with your recovery key.',
+    VAULT_INIT_FAILED: 'Could not initialize the vault.',
+    VAULT_STATE_FAILED: 'Could not read the vault status.',
+    PASSWORD_TOO_SHORT: 'The password must contain at least 6 characters.',
+    WRONG_OLD_PASSWORD: 'The current password is incorrect.',
+    INVALID_KEY_FORMAT: 'The recovery key must contain 16 letters or digits.',
+    WRONG_KEY: 'The recovery key is incorrect.',
+    KEY_VERIFICATION_FAILED: 'Could not verify the key.',
+    LOW_SPACE: 'Not enough disk space. Free up space and try again.',
+    INVALID_BACKUP_DIRECTORY: 'The backup directory is invalid.',
+    BACKUP_LIMIT_EXCEEDED: 'The backup exceeds the restore limits.',
+    BACKUP_FILE_CHANGED: 'A file changed during backup.',
+    BACKUP_VERIFY_FAILED: 'The written backup failed verification.',
+    BACKUP_EMPTY: 'The backup contains no notes.',
+    BACKUP_WRONG_VAULT: 'This backup belongs to another vault. Import it with the recovery key.',
+    ROLLBACK_FAILED: 'Rollback failed. The snapshot was kept. Restart the app and try again.',
+    INVALID_BACKUP: 'The backup format is invalid.',
+    IMPORT_KEY_FAILED: 'No notes could be imported. Check your recovery key.',
+    UNSUPPORTED_IMAGE: 'Unsupported image format.',
+    INVALID_DIAGRAM: 'The diagram is not valid SVG and cannot be saved.',
+  },
   // Common
   common: {
     draftRecoveryFailed: 'Could not recover {count} drafts. They were kept for retry on the next unlock.',
@@ -361,6 +386,7 @@ export const enUS: Translations = {
     restoreFailed: 'Restore failed',
     importSuccess: 'Import successful',
     importFailed: 'Import failed',
+    partialImport: '{total} items: {imported} notes imported, {failed} failed.',
     dataKeyLabel: 'Data Key',
     dataKeyPlaceholder: 'Enter the data key of the backup file',
     dataKeyTip: 'The data key was shown when you first set your password. Please keep it safe.',

@@ -2,7 +2,7 @@ package backup
 
 import (
 	"archive/zip"
-	"errors"
+	"locknote/internal/apperror"
 	"os"
 	"path/filepath"
 	"time"
@@ -20,7 +20,7 @@ func (service *Service) CreateDaily(now time.Time) (bool, error) {
 		return false, err
 	}
 	if !info.IsDir() {
-		return false, errors.New("invalid backup directory")
+		return false, apperror.New(apperror.CodeBackupDirectory, "invalid backup directory")
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {

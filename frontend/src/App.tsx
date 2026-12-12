@@ -11,6 +11,7 @@ import * as App from '../wailsjs/go/main/App';
 import { EventsEmit, EventsOn } from '../wailsjs/runtime/runtime';
 import { flushEditor, runAfterEditorSave } from './editorFlush';
 import { formatMessage, useI18n } from './i18n';
+import { translateAppError } from './appError';
 
 const loadMainLayout = () => import('./components/MainLayout');
 const MainLayout = lazy(() => loadMainLayout().then((m) => ({ default: m.MainLayout })));
@@ -68,7 +69,8 @@ async function waitForCoreReady(
   while (true) {
     const ready = await App.IsCoreReady();
     if (ready) return;
-    const startupError = await App.GetStartupError();
+    const startupFailure = await App.GetStartupError();
+    const startupError = startupFailure && translateAppError(startupFailure, useI18n.getState().t);
     if (startupError) {
       onStatus?.(formatMessage(messages.failed, { error: startupError }));
       throw new Error(startupError);
@@ -181,7 +183,7 @@ function AppRoot() {
       } catch (error) {
         console.error('Init error:', error);
         if (retryCount >= 120) {
-          setStartupMessage(formatMessage(t.startup.failed, { error: String(error) }));
+          setStartupMessage(formatMessage(t.startup.failed, { error: translateAppError(error, t) }));
           setStartupProgress(100);
           return;
         }
@@ -225,7 +227,7 @@ function AppRoot() {
                 useStore.getState().setUnlocked(false);
               });
             } catch (error) {
-              alert(`${t.common.error}：${String(error)}`);
+              alert(`${t.common.error}：${translateAppError(error, t)}`);
             }
           })();
           return;
@@ -293,7 +295,7 @@ function AppRoot() {
       try {
         await runAfterEditorSave(App.ConfirmClose);
       } catch (error) {
-        alert(`${t.common.error}：${String(error)}`);
+        alert(`${t.common.error}：${translateAppError(error, t)}`);
       }
     });
     return () => {
@@ -322,7 +324,7 @@ function AppRoot() {
       }
     };
     void checkDrafts().catch((error) => {
-      if (active && useStore.getState().isUnlocked) alert(`${t.common.error}：${String(error)}`);
+      if (active && useStore.getState().isUnlocked) alert(`${t.common.error}：${translateAppError(error, t)}`);
     }).finally(() => {
       if (active) setDraftsChecked(true);
     });

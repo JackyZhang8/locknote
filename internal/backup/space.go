@@ -1,13 +1,13 @@
 package backup
 
 import (
-	"errors"
 	"io"
+	"locknote/internal/apperror"
 )
 
 const spaceReserve = 32 << 20
 
-var ErrLowSpace = errors.New("磁盘可用空间不足，请释放空间后重试")
+var ErrLowSpace = apperror.ErrLowSpace
 
 func (service *Service) checkSpace(dir string, need uint64) (uint64, error) {
 	probe := service.freeBytes

@@ -1,4 +1,5 @@
 import { countLines } from '../editorLimits';
+import { translateAppError } from '../appError';
 import { useMemo, useState, useEffect, useCallback, useRef, type ClipboardEvent as ReactClipboardEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type UIEvent as ReactUIEvent } from 'react';
 import { Eye, Edit3, Columns, Tag, History, Download, X, Plus, Check, ZoomIn, ZoomOut, ChevronUp, ChevronDown, Bold, Italic, Heading1, Heading2, List, ListOrdered, Quote, Code, Link2, Image as ImageIcon, Pilcrow, Copy, Scissors, Clipboard } from 'lucide-react';
 import { useStore, EditorMode } from '../store';
@@ -389,7 +390,7 @@ export function NoteEditor({
       setShowTagMenu(true);
     } catch (error) {
       console.error('Failed to create tag:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 
@@ -628,7 +629,7 @@ export function NoteEditor({
       }
     } catch (error) {
       console.error('Failed to import image:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 
@@ -761,7 +762,7 @@ export function NoteEditor({
     event.preventDefault();
     createAttachmentFromFile(file).catch((error) => {
       console.error('Failed to paste image:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     });
   };
 
@@ -778,7 +779,7 @@ export function NoteEditor({
     if (file.type.startsWith('image/')) {
       createAttachmentFromFile(file).catch((error) => {
         console.error('Failed to drop image:', error);
-        alert(`${t.common.error}：${String(error)}`);
+        alert(`${t.common.error}：${translateAppError(error, t)}`);
       });
       return;
     }
@@ -813,7 +814,7 @@ export function NoteEditor({
       setEncodingMenuOpen(false);
     } catch (error) {
       console.error('Failed to read dropped text file:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 
@@ -955,7 +956,7 @@ export function NoteEditor({
       setEditorMode('edit');
     } catch (error) {
       console.error('Failed to create note:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 

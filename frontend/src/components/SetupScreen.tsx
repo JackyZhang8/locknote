@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Lock, Eye, EyeOff, Key, AlertCircle, Check, RefreshCw } from 'lucide-react';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
+import { translateAppError } from '../appError';
 import { isValidRecoveryKey, normalizeRecoveryKey } from '../recoveryKey';
 import * as App from '../../wailsjs/go/main/App';
 
@@ -38,7 +39,7 @@ export function SetupScreen() {
       setDataKey(key);
       setStep('recovery');
     } catch (err) {
-      setError(`${t.auth.setupFailed}：${String(err)}`);
+      setError(`${t.auth.setupFailed}：${translateAppError(err, t)}`);
     }
   };
 
@@ -72,7 +73,7 @@ export function SetupScreen() {
         setError(t.auth.setupFailed);
       }
     } catch (err) {
-      setError(`${t.auth.setupFailed}：${String(err)}`);
+      setError(`${t.auth.setupFailed}：${translateAppError(err, t)}`);
     } finally {
       setLoading(false);
     }
@@ -222,7 +223,7 @@ export function SetupScreen() {
                       const key = await App.GenerateDataKey();
                       setDataKey(key);
                     } catch (err) {
-                      setError(`${t.auth.setupFailed}：${String(err)}`);
+                      setError(`${t.auth.setupFailed}：${translateAppError(err, t)}`);
                     }
                   }}
                   className="px-4 py-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2 text-gray-600"

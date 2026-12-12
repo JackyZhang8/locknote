@@ -1,6 +1,31 @@
-import type { Translations } from './zh-CN';
+import type { Translations } from './zh-CN.js';
 
 export const zhTW: Translations = {
+  appErrors: {
+    APP_NOT_READY: '應用程式尚未就緒，請稍後重試',
+    NOT_UNLOCKED: '請先解鎖',
+    VAULT_BUSY: '此密碼庫已由其他執行個體開啟，請先關閉該執行個體',
+    VAULT_EXISTS: '密碼庫已存在，請解鎖或使用復原金鑰重設密碼',
+    VAULT_INIT_FAILED: '密碼庫初始化失敗',
+    VAULT_STATE_FAILED: '無法讀取密碼庫狀態',
+    PASSWORD_TOO_SHORT: '密碼長度不能少於 6 個字元',
+    WRONG_OLD_PASSWORD: '舊密碼不正確',
+    INVALID_KEY_FORMAT: '復原金鑰格式不正確，應為 16 位英數字元',
+    WRONG_KEY: '金鑰不正確',
+    KEY_VERIFICATION_FAILED: '金鑰驗證失敗',
+    LOW_SPACE: '磁碟可用空間不足，請釋放空間後重試',
+    INVALID_BACKUP_DIRECTORY: '備份目錄無效',
+    BACKUP_LIMIT_EXCEEDED: '備份超過還原容量限制',
+    BACKUP_FILE_CHANGED: '備份期間檔案發生變更',
+    BACKUP_VERIFY_FAILED: '備份寫入後驗證失敗',
+    BACKUP_EMPTY: '備份中沒有筆記',
+    BACKUP_WRONG_VAULT: '此備份不屬於目前的密碼庫，請使用「用復原金鑰匯入」',
+    ROLLBACK_FAILED: '回復失敗，已保留快照，請重新啟動後再試',
+    INVALID_BACKUP: '備份檔案格式無效',
+    IMPORT_KEY_FAILED: '無法匯入任何筆記，請檢查金鑰是否正確',
+    UNSUPPORTED_IMAGE: '不支援的圖片格式',
+    INVALID_DIAGRAM: '圖表不是有效的 SVG，無法儲存',
+  },
   // 通用
   common: {
     draftRecoveryFailed: '有 {count} 篇草稿未能還原，已保留，可於下次解鎖時重試。',
@@ -361,6 +386,7 @@ export const zhTW: Translations = {
     restoreFailed: '還原失敗',
     importSuccess: '匯入成功',
     importFailed: '匯入失敗',
+    partialImport: '共 {total} 項，已匯入 {imported} 篇，失敗 {failed} 項',
     dataKeyLabel: '資料金鑰',
     dataKeyPlaceholder: '請輸入備份檔案的資料金鑰',
     dataKeyTip: '資料金鑰在首次設定密碼時顯示，請妥善保管',

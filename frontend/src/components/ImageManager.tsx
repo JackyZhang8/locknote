@@ -4,6 +4,7 @@ import { Check, Copy, Heart, Image as ImageIcon, Link2Off, Loader2, Plus, Trash2
 import { flushEditor } from '../editorFlush';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
+import { isAppError, translateAppError } from '../appError';
 import { filterFavoriteImages, getImageGridColumnCount, toImageRows } from '../imageGrid';
 import { attachmentMarkdown, fileToDataURL } from '../imageAttachments';
 import { attachments } from '../../wailsjs/go/models';
@@ -176,7 +177,7 @@ export function ImageManager() {
       setUnused(new Set(result));
       setShowFavoritesOnly(false);
     } catch (error) {
-      setMessage(`${t.common.error}: ${String(error)}`);
+      setMessage(`${t.common.error}: ${translateAppError(error, t)}`);
     } finally {
       setLoading(false);
     }
@@ -265,7 +266,7 @@ export function ImageManager() {
       await loadImages();
     } catch (error) {
       console.error('Failed to import images:', error);
-      setMessage(`${t.common.error}：${String(error)}`);
+      setMessage(`${t.common.error}：${translateAppError(error, t)}`);
     } finally {
       setImporting(false);
     }
@@ -326,7 +327,7 @@ export function ImageManager() {
       setItems((current) =>
         current.map((item) => (item.id === attachment.id ? { ...item, favorite: attachment.favorite } : item)),
       );
-      setMessage(`${t.common.error}：${String(error)}`);
+      setMessage(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 
@@ -343,7 +344,7 @@ export function ImageManager() {
       setMessage(t.attachments.movedToTrash);
     } catch (error) {
       console.error('Failed to delete image:', error);
-      setMessage(`${t.common.error}：${String(error)}`);
+      setMessage(`${t.common.error}：${translateAppError(error, t)}`);
     } finally {
       setDeletingId(null);
     }
@@ -459,7 +460,7 @@ export function ImageManager() {
                     onToggleFavorite={handleToggleFavorite}
                     onCopyMarkdown={handleCopyMarkdown}
                     onInsertIntoNote={item => void handleInsertIntoSelectedNote(item).catch(error =>
-                      setMessage(String(error).includes('EDIT_CONFLICT') ? t.editor.conflictPending : `${t.common.error}: ${String(error)}`))}
+                      setMessage(isAppError(error, 'EDIT_CONFLICT') ? t.editor.conflictPending : `${t.common.error}: ${translateAppError(error, t)}`))}
                     onDelete={handleRequestDelete}
                   />
                 ))}

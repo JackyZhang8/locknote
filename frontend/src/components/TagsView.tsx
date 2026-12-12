@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Edit2, Trash2, X, Check } from 'lucide-react';
 import { useStore } from '../store';
 import { formatMessage, useI18n } from '../i18n';
+import { translateAppError } from '../appError';
 import * as App from '../../wailsjs/go/main/App';
 
 const COLORS = [
@@ -84,7 +85,7 @@ export function TagsPanel({ embedded = false }: TagsPanelProps) {
       closeTagDialog();
     } catch (error) {
       console.error('Failed to create tag:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 
@@ -97,7 +98,7 @@ export function TagsPanel({ embedded = false }: TagsPanelProps) {
       closeTagDialog();
     } catch (error) {
       console.error('Failed to update tag:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 
@@ -115,7 +116,7 @@ export function TagsPanel({ embedded = false }: TagsPanelProps) {
       await refreshTagPageData();
     } catch (error) {
       console.error('Failed to delete tag:', error);
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 

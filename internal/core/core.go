@@ -5,8 +5,8 @@
 package core
 
 import (
-	"errors"
 	"fmt"
+	"locknote/internal/apperror"
 	"locknote/internal/attachments"
 	"locknote/internal/backup"
 	"locknote/internal/crypto"
@@ -27,8 +27,8 @@ import (
 const dataKeyVerifierPlaintext = "LOCKNOTE_DATAKEY_VERIFY_V1"
 const minPasswordLength = 6
 
-var errPasswordTooShort = errors.New("密码长度不能少于6个字符")
-var ErrVaultBusy = errors.New("该密码库已由其他实例打开，请先关闭该实例")
+var errPasswordTooShort = apperror.ErrPasswordTooShort
+var ErrVaultBusy = apperror.ErrVaultBusy
 
 // LockCallback 是锁定时的回调函数类型，用于通知上层（如桌面端发送事件）
 type LockCallback func()
@@ -72,11 +72,11 @@ type SetupResult struct {
 func New(dataDir string) (*Core, error) {
 	// 确保目录存在
 	if err := os.MkdirAll(dataDir, 0700); err != nil {
-		return nil, fmt.Errorf("failed to create data dir: %w", err)
+		return nil, apperror.Wrap(apperror.CodeVaultInit, fmt.Errorf("failed to create data dir: %w", err))
 	}
 	guard, err := os.OpenFile(filepath.Join(dataDir, ".locknote.lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
-		return nil, err
+		return nil, apperror.Wrap(apperror.CodeVaultInit, err)
 	}
 	defer func() {
 		if guard != nil {
@@ -87,13 +87,13 @@ func New(dataDir string) (*Core, error) {
 		return nil, err
 	}
 	if err := os.MkdirAll(filepath.Join(dataDir, "notes"), 0700); err != nil {
-		return nil, fmt.Errorf("failed to create notes dir: %w", err)
+		return nil, apperror.Wrap(apperror.CodeVaultInit, fmt.Errorf("failed to create notes dir: %w", err))
 	}
 	if err := os.MkdirAll(filepath.Join(dataDir, "attachments"), 0700); err != nil {
-		return nil, fmt.Errorf("failed to create attachments dir: %w", err)
+		return nil, apperror.Wrap(apperror.CodeVaultInit, fmt.Errorf("failed to create attachments dir: %w", err))
 	}
 	if err := os.MkdirAll(filepath.Join(dataDir, "history"), 0700); err != nil {
-		return nil, fmt.Errorf("failed to create history dir: %w", err)
+		return nil, apperror.Wrap(apperror.CodeVaultInit, fmt.Errorf("failed to create history dir: %w", err))
 	}
 
 	// 处理旧版数据库迁移
@@ -107,7 +107,7 @@ func New(dataDir string) (*Core, error) {
 
 	db, err := database.New(dbPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open database: %w", err)
+		return nil, apperror.Wrap(apperror.CodeVaultInit, fmt.Errorf("failed to open database: %w", err))
 	}
 
 	c := &Core{
@@ -196,7 +196,7 @@ func (c *Core) verifyDataKeyWithFile(dataKey []byte) (bool, error) {
 	ciphertext, err := os.ReadFile(c.dataKeyVerifierFilePath())
 	if err != nil {
 		if os.IsNotExist(err) {
-			return false, fmt.Errorf("verification file missing")
+			return false, apperror.New(apperror.CodeKeyVerification, "verification file missing")
 		}
 		return false, err
 	}
@@ -215,17 +215,17 @@ func (c *Core) SetupPassword(password, hint, displayKey string) (*SetupResult, e
 
 	hasMasterPassword, err := c.db.HasMasterPassword()
 	if err != nil {
-		return nil, fmt.Errorf("无法读取密码库状态: %w", err)
+		return nil, apperror.Wrap(apperror.CodeVaultState, fmt.Errorf("无法读取密码库状态: %w", err))
 	}
 	if hasMasterPassword {
-		return nil, errors.New("密码库已存在，请使用解锁或恢复密钥重置")
+		return nil, apperror.New(apperror.CodeVaultExists, "密码库已存在，请使用解锁或恢复密钥重置")
 	}
 	if len([]rune(password)) < minPasswordLength {
 		return nil, errPasswordTooShort
 	}
 	dataKey, err := c.cryptoService.ParseDisplayKeyV2(displayKey)
 	if err != nil {
-		return nil, errors.New("恢复密钥格式不正确，应为 16 位字母数字")
+		return nil, apperror.New(apperror.CodeInvalidKeyFormat, "恢复密钥格式不正确，应为 16 位字母数字")
 	}
 
 	salt, err := c.cryptoService.GenerateSalt()
@@ -389,7 +389,7 @@ func (c *Core) ChangePassword(oldPassword, newPassword, newHint string) error {
 	oldPasswordKey := c.cryptoService.DeriveKey(oldPassword, mp.Salt)
 	_, err = c.cryptoService.Decrypt(oldPasswordKey, mp.Verifier)
 	if err != nil {
-		return errors.New("旧密码不正确")
+		return apperror.New(apperror.CodeWrongOldPassword, "旧密码不正确")
 	}
 
 	dataKey, err := c.cryptoService.Decrypt(oldPasswordKey, mp.EncryptedDataKey)
@@ -399,10 +399,10 @@ func (c *Core) ChangePassword(oldPassword, newPassword, newHint string) error {
 
 	ok, verifyErr := c.verifyDataKeyWithFile(dataKey)
 	if verifyErr != nil {
-		return fmt.Errorf("data key verification failed: %w", verifyErr)
+		return apperror.Wrap(apperror.CodeKeyVerification, fmt.Errorf("data key verification failed: %w", verifyErr))
 	}
 	if !ok {
-		return errors.New("decrypted data key does not match verifier")
+		return apperror.New(apperror.CodeKeyVerification, "decrypted data key does not match verifier")
 	}
 
 	newSalt, err := c.cryptoService.GenerateSalt()
@@ -446,7 +446,7 @@ func (c *Core) ResetPasswordWithDataKey(displayKey, newPassword, newHint string)
 	}
 	if !ok {
 		c.mu.Unlock()
-		return errors.New("密钥不正确")
+		return apperror.New(apperror.CodeWrongKey, "密钥不正确")
 	}
 
 	newSalt, err := c.cryptoService.GenerateSalt()
@@ -627,7 +627,7 @@ func (c *Core) RestoreBackup(path string) error {
 	defer clear(key)
 	c.mu.RUnlock()
 	if key == nil {
-		return errors.New("请先解锁")
+		return apperror.ErrUnlockRequired
 	}
 	if err := c.backupService.RestoreBackup(path, c.cryptoService, key); err != nil {
 		return err

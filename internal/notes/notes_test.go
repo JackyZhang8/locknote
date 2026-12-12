@@ -3,6 +3,7 @@ package notes
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"locknote/internal/apperror"
 	"locknote/internal/backup"
 	"locknote/internal/database"
 )
@@ -144,8 +146,8 @@ func TestHealthReadsActualFiles(t *testing.T) {
 		t.Fatalf("%+v %v", report, err)
 	}
 	service.SetMasterKey(nil)
-	if _, err := service.CheckHealth(); err == nil {
-		t.Fatal("locked check")
+	if _, err := service.CheckHealth(); !errors.Is(err, apperror.ErrNotUnlocked) {
+		t.Fatal("locked check", err)
 	}
 }
 
@@ -168,7 +170,7 @@ func TestConcurrentSearchSaveAndLock(t *testing.T) {
 			defer workers.Done()
 			<-start
 			for attempt := 0; attempt < 20; attempt++ {
-				if err := operation(); err != nil && err.Error() != "not unlocked" {
+				if err := operation(); err != nil && !errors.Is(err, apperror.ErrNotUnlocked) {
 					t.Error(err)
 					return
 				}
@@ -325,6 +327,24 @@ func TestKeyOwnership(t *testing.T) {
 	service.SetMasterKey(nil)
 	if key[0] != 7 || original[0] != 7 {
 		t.Fatal("lock mutated caller or active key")
+	}
+}
+
+func TestImportArchiveLimitPreservesCause(t *testing.T) {
+	service := newTestNotesService(t)
+	if _, err := service.Create("title", "body"); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "notes.zip")
+	if err := backup.NewService(service.dataDir).CreateBackup(archive); err != nil {
+		t.Fatal(err)
+	}
+	previous := maxImportZipEntries
+	t.Cleanup(func() { maxImportZipEntries = previous })
+	maxImportZipEntries = 0
+	err := service.extractZip(archive, t.TempDir())
+	if apperror.CodeOf(err) != apperror.CodeBackupLimit || !strings.Contains(err.Error(), "too many entries") {
+		t.Fatalf("expected coded entry limit, got %v", err)
 	}
 }
 

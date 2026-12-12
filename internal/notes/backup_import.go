@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"locknote/internal/apperror"
 	"locknote/internal/attachments"
 	"os"
 	"path/filepath"
@@ -121,7 +122,7 @@ func (s *Service) extractZip(zipPath, destDir string) error {
 	defer reader.Close()
 
 	if len(reader.File) > maxImportZipEntries {
-		return fmt.Errorf("zip contains too many entries (%d)", len(reader.File))
+		return apperror.Wrap(apperror.CodeBackupLimit, fmt.Errorf("zip contains too many entries (%d)", len(reader.File)))
 	}
 	root := filepath.Clean(destDir)
 	var totalSize int64
@@ -143,7 +144,7 @@ func (s *Service) extractZip(zipPath, destDir string) error {
 		}
 
 		if maxImportZipFileSize < 0 || file.UncompressedSize64 > uint64(maxImportZipFileSize) {
-			return errors.New("file in zip exceeds size limit")
+			return apperror.Wrap(apperror.CodeBackupLimit, errors.New("file in zip exceeds size limit"))
 		}
 		remaining := maxImportZipTotalSize - totalSize
 		limit := maxImportZipFileSize + 1
@@ -182,11 +183,11 @@ func (s *Service) extractZip(zipPath, destDir string) error {
 			return destCloseErr
 		}
 		if copied > maxImportZipFileSize {
-			return errors.New("file in zip exceeds size limit")
+			return apperror.Wrap(apperror.CodeBackupLimit, errors.New("file in zip exceeds size limit"))
 		}
 		totalSize += copied
 		if totalSize > maxImportZipTotalSize {
-			return errors.New("zip exceeds total size limit")
+			return apperror.Wrap(apperror.CodeBackupLimit, errors.New("zip exceeds total size limit"))
 		}
 	}
 

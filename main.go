@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"embed"
+	"locknote/internal/apperror"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -19,12 +20,17 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+func formatAppError(err error) any {
+	return apperror.PublicMessage(err)
+}
+
 func main() {
 	app := NewApp()
 	started := make(chan struct{})
 
 	err := wails.Run(&options.App{
-		Title: "LockNote.app",
+		Title:          "LockNote.app",
+		ErrorFormatter: formatAppError,
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: "8f0226c6-6044-4fa3-9864-02df37423549",
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {

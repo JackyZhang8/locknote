@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"locknote/internal/apperror"
 	"locknote/internal/crypto"
 )
 
@@ -112,6 +113,12 @@ func TestRollbackFailurePreservesSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := finishRollback(dir, os.ErrInvalid, os.ErrPermission)
+	if apperror.CodeOf(err) != apperror.CodeRollbackFailed || !errors.Is(err, os.ErrInvalid) || !errors.Is(err, os.ErrPermission) {
+		t.Fatal("rollback lost its code or original causes")
+	}
+	if strings.Contains(apperror.PublicMessage(err), dir) || strings.Contains(apperror.PublicMessage(err), "recovery-") {
+		t.Fatal("public rollback error includes the snapshot path")
+	}
 	service.pruneRestoreSnapshots(0)
 	entries, _ := os.ReadDir(service.restoreSnapshotRoot())
 	if len(entries) != 1 || !strings.Contains(err.Error(), entries[0].Name()) {

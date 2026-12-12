@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"locknote/internal/apperror"
 	"locknote/internal/crypto"
 	"locknote/internal/database"
 	"locknote/internal/fsutil"
@@ -112,7 +113,7 @@ func (s *Service) extractZip(inputPath, destinationDir string) error {
 	defer reader.Close()
 
 	if len(reader.File) > maxZipEntries {
-		return fmt.Errorf("zip contains too many entries (%d)", len(reader.File))
+		return apperror.Wrap(apperror.CodeBackupLimit, fmt.Errorf("zip contains too many entries (%d)", len(reader.File)))
 	}
 
 	var totalSize int64
@@ -128,7 +129,7 @@ func (s *Service) extractZip(inputPath, destinationDir string) error {
 			continue
 		}
 		if maxZipFileSize < 0 || file.UncompressedSize64 > uint64(maxZipFileSize) {
-			return fmt.Errorf("file %s exceeds size limit (%d bytes)", file.Name, maxZipFileSize)
+			return apperror.Wrap(apperror.CodeBackupLimit, fmt.Errorf("file %s exceeds size limit (%d bytes)", file.Name, maxZipFileSize))
 		}
 		if _, err := s.checkSpace(destinationDir, file.UncompressedSize64); err != nil {
 			return err
@@ -167,11 +168,11 @@ func (s *Service) extractZip(inputPath, destinationDir string) error {
 			return outputCloseErr
 		}
 		if copied > maxZipFileSize {
-			return fmt.Errorf("file %s exceeds size limit (%d bytes)", file.Name, maxZipFileSize)
+			return apperror.Wrap(apperror.CodeBackupLimit, fmt.Errorf("file %s exceeds size limit (%d bytes)", file.Name, maxZipFileSize))
 		}
 		totalSize += copied
 		if totalSize > maxZipTotalSize {
-			return fmt.Errorf("zip exceeds total size limit (%d bytes)", maxZipTotalSize)
+			return apperror.Wrap(apperror.CodeBackupLimit, fmt.Errorf("zip exceeds total size limit (%d bytes)", maxZipTotalSize))
 		}
 	}
 	return nil
@@ -278,7 +279,7 @@ func (s *Service) createBackup(outputPath, marker string, progress func(int)) er
 			return nil
 		}
 		if info.Size() > maxZipFileSize || info.Size() > maxZipTotalSize-total || len(digests) >= maxZipEntries-1 {
-			return errors.New("备份超过恢复容量限制")
+			return apperror.New(apperror.CodeBackupLimit, "备份超过恢复容量限制")
 		}
 		total += info.Size()
 
@@ -306,7 +307,7 @@ func (s *Service) createBackup(outputPath, marker string, progress func(int)) er
 			return copyErr
 		}
 		if written != info.Size() {
-			return fmt.Errorf("备份期间文件发生变化: %s", relPath)
+			return apperror.Wrap(apperror.CodeBackupChanged, fmt.Errorf("备份期间文件发生变化: %s", relPath))
 		}
 		digests[header.Name] = fmt.Sprintf("%x", hash.Sum(nil))
 		if progress != nil && closeErr == nil {
@@ -319,7 +320,7 @@ func (s *Service) createBackup(outputPath, marker string, progress func(int)) er
 		var data []byte
 		data, err = s.index.ExportBackupIndex(digests)
 		if int64(len(data)) > maxZipFileSize || int64(len(data)) > maxZipTotalSize-total {
-			err = errors.New("备份索引超过恢复容量限制")
+			err = apperror.New(apperror.CodeBackupLimit, "备份索引超过恢复容量限制")
 		}
 		if err == nil {
 			var writer io.Writer
@@ -337,7 +338,7 @@ func (s *Service) createBackup(outputPath, marker string, progress func(int)) er
 		return err
 	}
 	if err := verifyWrittenBackup(zipFile.Name(), marker, digests); err != nil {
-		return fmt.Errorf("备份写后校验失败: %w", err)
+		return apperror.Wrap(apperror.CodeBackupVerify, fmt.Errorf("备份写后校验失败: %w", err))
 	}
 	return fsutil.Commit(zipFile.Name(), outputPath)
 }
@@ -384,7 +385,7 @@ func finishRollback(dir string, cause, rollbackErr error) error {
 		recovery = dir
 		rollbackErr = errors.Join(rollbackErr, err)
 	}
-	return errors.Join(cause, fmt.Errorf("回滚失败，恢复快照位于 %s: %w", recovery, rollbackErr))
+	return apperror.Wrap(apperror.CodeRollbackFailed, errors.Join(cause, fmt.Errorf("回滚失败，恢复快照位于 %s: %w", recovery, rollbackErr)))
 }
 
 func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service, key []byte) error {
@@ -396,7 +397,7 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 		}
 	}
 	if key == nil {
-		return errors.New("请先解锁")
+		return apperror.ErrUnlockRequired
 	}
 	tempDir, err := s.ExtractBackupToTemp(inputPath)
 	if err != nil {
@@ -407,7 +408,7 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 	notesDir := filepath.Join(tempDir, "notes")
 	if _, err := os.Stat(notesDir); err != nil {
 		if os.IsNotExist(err) {
-			return errors.New("备份中没有笔记")
+			return apperror.New(apperror.CodeBackupEmpty, "备份中没有笔记")
 		}
 		return err
 	}
@@ -425,7 +426,7 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 			return err
 		}
 		if _, err := cryptoService.Decrypt(key, ciphertext); err != nil {
-			return errors.New("该备份不属于当前密码库，请使用「用恢复密钥导入」")
+			return apperror.New(apperror.CodeBackupWrongVault, "该备份不属于当前密码库，请使用「用恢复密钥导入」")
 		}
 		return nil
 	})
@@ -433,7 +434,7 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 		return err
 	}
 	if noteFiles == 0 {
-		return errors.New("备份中没有笔记")
+		return apperror.New(apperror.CodeBackupEmpty, "备份中没有笔记")
 	}
 
 	// 清理上次异常退出可能残留的快照，并给本次快照腾出位置。
@@ -450,7 +451,7 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 	rollback := func(cause error) error {
 		if s.db != nil {
 			if err := s.db.RecoverRestore(); err != nil {
-				return errors.Join(cause, fmt.Errorf("回滚失败，已保留快照 %s，重启后重试: %w", snapshotDir, err))
+				return apperror.Wrap(apperror.CodeRollbackFailed, errors.Join(cause, fmt.Errorf("回滚失败，已保留快照 %s，重启后重试: %w", snapshotDir, err)))
 			}
 			return finishRollback(snapshotDir, cause, nil)
 		}

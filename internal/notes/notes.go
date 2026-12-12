@@ -8,9 +8,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
+	"locknote/internal/apperror"
 	"locknote/internal/crypto"
 	"locknote/internal/database"
 	"locknote/internal/fsutil"
@@ -76,7 +76,7 @@ type NoteContent struct {
 	Content string `json:"content"`
 }
 
-var ErrEditConflict = errors.New("EDIT_CONFLICT")
+var ErrEditConflict = apperror.ErrEditConflict
 
 func (content NoteContent) revision() string {
 	hash := sha256.New()
@@ -118,7 +118,7 @@ func (s *Service) getMasterKey() ([]byte, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.masterKey == nil {
-		return nil, errors.New("not unlocked")
+		return nil, apperror.ErrNotUnlocked
 	}
 	return append([]byte(nil), s.masterKey...), nil
 }

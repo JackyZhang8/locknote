@@ -1,6 +1,7 @@
 import { FileText, Search, Settings, Lock, Clock, CheckSquare, Image as ImageIcon, CalendarDays } from 'lucide-react';
 import { useStore, ViewType } from '../store';
 import { useI18n } from '../i18n';
+import { translateAppError } from '../appError';
 import * as App from '../../wailsjs/go/main/App';
 import { runAfterEditorSave } from '../editorFlush';
 
@@ -39,7 +40,7 @@ export function Sidebar() {
         setUnlocked(false);
       });
     } catch (error) {
-      alert(`${t.common.error}：${String(error)}`);
+      alert(`${t.common.error}：${translateAppError(error, t)}`);
     }
   };
 
