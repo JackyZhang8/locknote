@@ -268,6 +268,18 @@ func (s *Service) CreateBackup(outputPath string) error {
 	return fsutil.Commit(zipFile.Name(), outputPath)
 }
 
+func finishRollback(dir string, cause, rollbackErr error) error {
+	if rollbackErr == nil {
+		return errors.Join(cause, os.RemoveAll(dir))
+	}
+	recovery := filepath.Join(filepath.Dir(dir), "recovery-"+filepath.Base(dir))
+	if err := os.Rename(dir, recovery); err != nil {
+		recovery = dir
+		rollbackErr = errors.Join(rollbackErr, err)
+	}
+	return errors.Join(cause, fmt.Errorf("回滚失败，恢复快照位于 %s: %w", recovery, rollbackErr))
+}
+
 func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service, key []byte) error {
 	if key == nil {
 		return errors.New("请先解锁")
@@ -339,8 +351,7 @@ func (s *Service) RestoreBackup(inputPath string, cryptoService *crypto.Service,
 				}
 			}
 		}
-		_ = os.RemoveAll(snapshotDir)
-		return errors.Join(cause, rollbackErr)
+		return finishRollback(snapshotDir, cause, rollbackErr)
 	}
 
 	err = filepath.Walk(tempDir, func(path string, info os.FileInfo, walkErr error) error {

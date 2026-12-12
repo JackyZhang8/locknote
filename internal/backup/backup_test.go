@@ -5,10 +5,25 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"locknote/internal/crypto"
 )
+
+func TestRollbackFailurePreservesSnapshot(t *testing.T) {
+	service := NewService(t.TempDir())
+	dir := filepath.Join(service.restoreSnapshotRoot(), "123")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	err := finishRollback(dir, os.ErrInvalid, os.ErrPermission)
+	service.pruneRestoreSnapshots(0)
+	entries, _ := os.ReadDir(service.restoreSnapshotRoot())
+	if len(entries) != 1 || !strings.Contains(err.Error(), entries[0].Name()) {
+		t.Fatalf("missing recovery path: %v %v", entries, err)
+	}
+}
 
 type zipTestEntry struct {
 	name string
