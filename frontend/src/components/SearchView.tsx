@@ -7,6 +7,8 @@ import { TagsPanel } from './TagsView';
 import { notes as notesModel } from '../../wailsjs/go/models';
 import * as App from '../../wailsjs/go/main/App';
 
+let requestSequence = 0;
+
 export function SearchView() {
   const {
     notebooks,
@@ -29,39 +31,46 @@ export function SearchView() {
   const [localQuery, setLocalQuery] = useState(searchQuery);
   const searchRef = useRef<HTMLInputElement>(null);
   const listContainerRef = useRef<HTMLDivElement>(null);
-  const abortRef = useRef(false);
+  const activeRequest = useRef('');
+
+  const handleCancel = () => {
+    const id = activeRequest.current;
+    activeRequest.current = '';
+    if (id) void App.CancelSearch(id).catch(() => {});
+    setIsSearching(false);
+  };
 
   useEffect(() => {
     searchRef.current?.focus();
+    return handleCancel;
   }, []);
 
   const handleSearch = async () => {
     if (!localQuery.trim()) {
+      handleCancel();
       setSearchResults([]);
       return;
     }
 
     setIsSearching(true);
     setSearchProgress(0);
-    abortRef.current = false;
+    const id = String(++requestSequence);
+    activeRequest.current = id;
 
     try {
-      const results = await App.SearchNotes(localQuery.trim());
-      if (!abortRef.current) {
+      const results = await App.SearchNotes(localQuery.trim(), id);
+      if (activeRequest.current === id) {
         setSearchResults(results || []);
         setSearchQuery(localQuery);
       }
     } catch {
-      if (!abortRef.current) {
+      if (activeRequest.current === id) {
         setSearchResults([]);
       }
     }
+    if (activeRequest.current !== id) return;
+    activeRequest.current = '';
     setSearchProgress(100);
-    setIsSearching(false);
-  };
-
-  const handleCancel = () => {
-    abortRef.current = true;
     setIsSearching(false);
   };
 
@@ -128,6 +137,7 @@ export function SearchView() {
               {localQuery && (
                 <button
                   onClick={() => {
+                    handleCancel();
                     setLocalQuery('');
                     setSearchResults([]);
                   }}

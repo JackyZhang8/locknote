@@ -160,14 +160,20 @@ func (a *App) ListNotesPaginated(limit, offset int) (*notes.ListResult, error) {
 	return c.Notes().ListPaginated(limit, offset)
 }
 
-func (a *App) SearchNotes(query string) ([]*notes.Note, error) {
+func (a *App) CancelSearch(id string) {
+	if vault := a.getCoreIfReady(); vault != nil {
+		vault.Notes().CancelSearch(id)
+	}
+}
+
+func (a *App) SearchNotes(query, id string) ([]*notes.Note, error) {
 	c, coreErr := a.coreOrErr()
 	if coreErr != nil {
 		return nil, coreErr
 	}
 
 	a.UpdateActivity()
-	return c.Notes().Search(query)
+	return c.Notes().SearchRequest(query, id)
 }
 
 func (a *App) MigrateOldNotes() (int, error) {

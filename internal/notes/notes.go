@@ -7,6 +7,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"container/list"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,8 @@ import (
 )
 
 type Service struct {
+	searchID     string
+	stopSearch   context.CancelFunc
 	draftSession string
 	db           *database.DB
 	dataDir      string
@@ -170,6 +173,10 @@ func NewService(db *database.DB, dataDir string) *Service {
 func (s *Service) SetMasterKey(key []byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.stopSearch != nil {
+		s.stopSearch()
+		s.stopSearch = nil
+	}
 	s.ClearContentCache()
 	if s.masterKey != nil {
 		for i := range s.masterKey {
@@ -701,6 +708,39 @@ func (s *Service) ListWithStatus() (*ListResult, error) {
 }
 
 func (s *Service) Search(query string) ([]*Note, error) {
+	return s.search(context.Background(), query)
+}
+
+func (s *Service) beginSearch(id string) (context.Context, context.CancelFunc) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopSearch != nil {
+		s.stopSearch()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.searchID, s.stopSearch = id, cancel
+	return ctx, cancel
+}
+
+func (s *Service) CancelSearch(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id == s.searchID && s.stopSearch != nil {
+		s.stopSearch()
+		s.stopSearch = nil
+	}
+}
+
+func (s *Service) SearchRequest(query, id string) ([]*Note, error) {
+	ctx, cancel := s.beginSearch(id)
+	defer cancel()
+	return s.search(ctx, query)
+}
+
+func (s *Service) search(ctx context.Context, query string) ([]*Note, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	s.db.Files.RLock()
 	defer s.db.Files.RUnlock()
 	key, err := s.getMasterKey()
@@ -709,7 +749,7 @@ func (s *Service) Search(query string) ([]*Note, error) {
 		return nil, err
 	}
 
-	metas, err := s.db.SearchMetadata()
+	metas, err := s.db.SearchMetadata(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -719,7 +759,7 @@ func (s *Service) Search(query string) ([]*Note, error) {
 	for i, meta := range metas {
 		noteIDs[i] = meta.ID
 	}
-	tagsByNoteID, err := s.db.GetNoteTagsBatch(noteIDs)
+	tagsByNoteID, err := s.db.GetNoteTagsBatchContext(ctx, noteIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -742,6 +782,9 @@ func (s *Service) Search(query string) ([]*Note, error) {
 		go func() {
 			defer wg.Done()
 			for index := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
 				meta := metas[index]
 				if note, ok := s.matchNote(meta, key, query, tagsByNoteID[meta.ID]); ok {
 					matched[index] = note
@@ -749,11 +792,19 @@ func (s *Service) Search(query string) ([]*Note, error) {
 			}
 		}()
 	}
+dispatch:
 	for index := range metas {
-		jobs <- index
+		select {
+		case jobs <- index:
+		case <-ctx.Done():
+			break dispatch
+		}
 	}
 	close(jobs)
 	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	results := make([]*Note, 0, len(matched))
 	for _, note := range matched {

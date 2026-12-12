@@ -151,7 +151,8 @@ export function RestoreNote(arg1:string):Promise<void>;
 
 export function RestoreNoteFromHistory(arg1:string,arg2:string):Promise<notes.Note>;
 
-export function SearchNotes(arg1:string):Promise<Array<notes.Note>>;
+export function CancelSearch(id:string):Promise<void>;
+export function SearchNotes(query:string,id:string):Promise<Array<notes.Note>>;
 
 export function SetAttachmentFavorite(arg1:string,arg2:boolean):Promise<void>;
 

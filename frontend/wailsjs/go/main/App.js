@@ -280,8 +280,12 @@ export function RestoreNoteFromHistory(arg1, arg2) {
   return window['go']['main']['App']['RestoreNoteFromHistory'](arg1, arg2);
 }
 
-export function SearchNotes(arg1) {
-  return window['go']['main']['App']['SearchNotes'](arg1);
+export function CancelSearch(id) {
+  return window['go']['main']['App']['CancelSearch'](id);
+}
+
+export function SearchNotes(query, id) {
+  return window['go']['main']['App']['SearchNotes'](query, id);
 }
 
 export function SetAttachmentFavorite(arg1, arg2) {

@@ -4,6 +4,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -545,14 +546,14 @@ func (d *DB) GetNote(id string) (*NoteMeta, error) {
 }
 
 func (d *DB) ListNotes(includeDeleted bool) ([]*NoteMeta, error) {
-	return d.listNotes(includeDeleted, true)
+	return d.listNotes(context.Background(), includeDeleted, true)
 }
 
-func (d *DB) SearchMetadata() ([]*NoteMeta, error) {
-	return d.listNotes(false, false)
+func (d *DB) SearchMetadata(ctx context.Context) ([]*NoteMeta, error) {
+	return d.listNotes(ctx, false, false)
 }
 
-func (d *DB) listNotes(includeDeleted, previews bool) ([]*NoteMeta, error) {
+func (d *DB) listNotes(ctx context.Context, includeDeleted, previews bool) ([]*NoteMeta, error) {
 	columns := "NULL, NULL"
 	if previews {
 		columns = "encrypted_title, encrypted_preview"
@@ -563,7 +564,7 @@ func (d *DB) listNotes(includeDeleted, previews bool) ([]*NoteMeta, error) {
 	}
 	query += ` ORDER BY pinned DESC, sort_order ASC, updated_at DESC`
 
-	rows, err := d.db.Query(query)
+	rows, err := d.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -765,9 +766,13 @@ func (d *DB) GetNoteTags(noteID string) ([]*Tag, error) {
 }
 
 func (d *DB) GetNoteTagsBatch(noteIDs []string) (map[string][]*Tag, error) {
+	return d.GetNoteTagsBatchContext(context.Background(), noteIDs)
+}
+
+func (d *DB) GetNoteTagsBatchContext(ctx context.Context, noteIDs []string) (map[string][]*Tag, error) {
 	result := make(map[string][]*Tag)
 	for batch := range slices.Chunk(noteIDs, 500) {
-		tags, err := d.getNoteTagsChunk(batch)
+		tags, err := d.getNoteTagsChunk(ctx, batch)
 		if err != nil {
 			return nil, err
 		}
@@ -776,7 +781,7 @@ func (d *DB) GetNoteTagsBatch(noteIDs []string) (map[string][]*Tag, error) {
 	return result, nil
 }
 
-func (d *DB) getNoteTagsChunk(noteIDs []string) (map[string][]*Tag, error) {
+func (d *DB) getNoteTagsChunk(ctx context.Context, noteIDs []string) (map[string][]*Tag, error) {
 	placeholders := make([]string, len(noteIDs))
 	args := make([]interface{}, len(noteIDs))
 	for i, id := range noteIDs {
@@ -791,7 +796,7 @@ func (d *DB) getNoteTagsChunk(noteIDs []string) (map[string][]*Tag, error) {
 		ORDER BY t.name
 	`, strings.Join(placeholders, ","))
 
-	rows, err := d.db.Query(query, args...)
+	rows, err := d.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

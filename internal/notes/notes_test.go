@@ -2,6 +2,7 @@ package notes
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +14,28 @@ import (
 	"locknote/internal/backup"
 	"locknote/internal/database"
 )
+
+func TestSearchRequestCancellation(t *testing.T) {
+	service := newTestNotesService(t)
+	first, finish := service.beginSearch("first")
+	second, done := service.beginSearch("second")
+	defer done()
+	finish()
+	service.CancelSearch("first")
+	if first.Err() != context.Canceled || second.Err() != nil {
+		t.Fatal("stale request affected newer search")
+	}
+	service.CancelSearch("second")
+	if _, err := service.search(second, "word"); err != context.Canceled {
+		t.Fatal(err)
+	}
+	third, end := service.beginSearch("third")
+	defer end()
+	service.SetMasterKey(nil)
+	if third.Err() != context.Canceled {
+		t.Fatal("lock did not cancel search")
+	}
+}
 
 func TestHealthReadsActualFiles(t *testing.T) {
 	service := newTestNotesService(t)
