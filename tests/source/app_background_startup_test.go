@@ -6,6 +6,13 @@ import (
 	"testing"
 )
 
+func TestDesktopSingleInstance(t *testing.T) {
+	source, err := os.ReadFile("../../main.go")
+	if err != nil || !containsAll(string(source), "SingleInstanceLock:", "UniqueId:", "OnSecondInstanceLaunch:", "WindowUnminimise") {
+		t.Fatal("desktop must activate the existing instance")
+	}
+}
+
 func TestStartupInitializesCoreInBackground(t *testing.T) {
 	source, err := os.ReadFile("../../app.go")
 	if err != nil {
