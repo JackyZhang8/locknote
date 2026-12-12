@@ -3,8 +3,55 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+const testImageURL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
+func TestImportSharedImageAcrossVaults(t *testing.T) {
+	source, target := newTestCore(t), newTestCore(t)
+	setup, err := source.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.SetupPassword("target-pass", "", "23456789ABCDEFGH"); err != nil {
+		t.Fatal(err)
+	}
+	picture, err := source.Attachments().CreateImageFromDataURL("", "sample.png", testImageURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"one", "two"} {
+		if _, err := source.Notes().Create(title, "![image](locknote-attachment://"+picture.ID+")"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "images.zip")
+	if err := source.Backup().CreateBackup(path); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := target.Notes().ImportFromBackup(path, setup.DataKey); err != nil || count != 2 {
+		t.Fatalf("count %d: %v", count, err)
+	}
+	images, err := target.Attachments().ListImages()
+	if err != nil || len(images) != 1 || images[0].ReferenceCount != 2 || images[0].ID == picture.ID {
+		t.Fatalf("images: %+v %v", images, err)
+	}
+	if data, err := target.Attachments().GetDataURL(images[0].ID); err != nil || data != testImageURL {
+		t.Fatalf("image: %v", err)
+	}
+	notes, err := target.Notes().List()
+	if err != nil || len(notes) != 2 {
+		t.Fatal(err)
+	}
+	for _, note := range notes {
+		full, err := target.Notes().Get(note.ID)
+		if err != nil || !strings.Contains(full.Content, images[0].ID) {
+			t.Fatalf("note: %+v %v", full, err)
+		}
+	}
+}
 
 func newTestCore(t *testing.T) *Core {
 	t.Helper()

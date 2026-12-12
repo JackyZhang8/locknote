@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"locknote/internal/attachments"
 	"locknote/internal/crypto"
 	"locknote/internal/database"
 	"locknote/internal/fsutil"
@@ -943,6 +944,12 @@ func (s *Service) ImportFromBackup(backupPath, displayKey string) (int, error) {
 }
 
 func (s *Service) importNotesWithKey(notesDir string, importKey []byte) (int, bool, error) {
+	images := attachments.NewService(s.db, s.dataDir)
+	s.mu.RLock()
+	images.SetMasterKey(append([]byte(nil), s.masterKey...))
+	s.mu.RUnlock()
+	defer images.SetMasterKey(nil)
+	mapped := make(map[string]string)
 	importedCount, failed := 0, 0
 	matched := false
 	var reasons []string
@@ -977,7 +984,7 @@ func (s *Service) importNotesWithKey(notesDir string, importKey []byte) (int, bo
 			return failure(path, err)
 		}
 
-		if _, err := s.Create(noteContent.Title, noteContent.Content); err != nil {
+		if err := s.importNote(noteContent, filepath.Dir(notesDir), importKey, images, mapped); err != nil {
 			return failure(path, err)
 		}
 		importedCount++

@@ -255,6 +255,21 @@ func (s *Service) readEncryptedBytes(cipherPath string, key []byte) ([]byte, err
 	return s.crypto.Decrypt(key, ciphertext)
 }
 
+func (s *Service) ImportImage(root, id string, key []byte) (*Attachment, error) {
+	if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id {
+		return nil, errors.New("invalid image ID")
+	}
+	data, err := (&Service{dataDir: root, crypto: s.crypto}).readEncryptedBytes(buildCipherPath(id), key)
+	if err != nil {
+		return nil, fmt.Errorf("附件 %s: %w", id, err)
+	}
+	config, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	return s.CreateImage(CreateImageInput{OriginalName: id + "." + format, MIMEType: "image/" + format, Data: data, Width: config.Width, Height: config.Height})
+}
+
 func (s *Service) CreateImage(input CreateImageInput) (*Attachment, error) {
 	key, err := s.getMasterKey()
 	if err != nil {
