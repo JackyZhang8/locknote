@@ -199,7 +199,19 @@ func normalizeThumbnailImageBounds(bounds image.Rectangle, maxPixelSize int) ima
 	return image.Rect(0, 0, scaledWidth, maxPixelSize)
 }
 
+func checkPixelBudget(data []byte) error {
+	const maxPixels = 32_000_000
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err == nil && (config.Width <= 0 || config.Height <= 0 || config.Width > maxPixels/config.Height) {
+		return errors.New("image exceeds 32 megapixel limit")
+	}
+	return nil
+}
+
 func decodeThumbnailSource(data []byte) (image.Image, error) {
+	if err := checkPixelBudget(data); err != nil {
+		return nil, err
+	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	return img, err
 }
@@ -286,6 +298,9 @@ func (s *Service) CreateImage(input CreateImageInput) (*Attachment, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkPixelBudget(input.Data); err != nil {
+		return nil, err
+	}
 	s.db.Files.Lock()
 	defer s.db.Files.Unlock()
 
@@ -356,6 +371,9 @@ func (s *Service) GetDataURL(id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := checkPixelBudget(plaintext); err != nil {
+		return "", err
+	}
 	return "data:" + attachment.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(plaintext), nil
 }
 
@@ -376,13 +394,13 @@ func (s *Service) GetThumbnailDataURL(id string) (string, error) {
 		return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(plaintext), nil
 	}
 
-	meta, originalData, err := s.getData(id)
+	_, originalData, err := s.getData(id)
 	if err != nil {
 		return "", err
 	}
 	thumbnailBytes, err := makeThumbnailBytes(originalData, thumbnailMaxPixelSize)
 	if err != nil {
-		return "data:" + meta.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(originalData), nil
+		return "", err
 	}
 	_ = s.writeEncryptedBytes(buildThumbnailCipherPath(id), key, thumbnailBytes)
 	return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(thumbnailBytes), nil

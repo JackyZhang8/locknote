@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Check, Copy, Heart, Image as ImageIcon, Link2Off, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { flushEditor } from '../editorFlush';
@@ -17,9 +17,7 @@ function formatBytes(size: number): string {
 
 interface ImageCardProps {
   attachment: attachments.Attachment;
-  dataURL?: string;
   deleting: boolean;
-  onPreviewLoaded: (id: string, dataURL: string) => void;
   onOpenPreview: (attachment: attachments.Attachment) => void;
   onToggleFavorite: (attachment: attachments.Attachment) => void;
   onCopyMarkdown: (attachment: attachments.Attachment) => void;
@@ -29,9 +27,7 @@ interface ImageCardProps {
 
 function ImageCard({
   attachment,
-  dataURL,
   deleting,
-  onPreviewLoaded,
   onOpenPreview,
   onToggleFavorite,
   onCopyMarkdown,
@@ -39,15 +35,14 @@ function ImageCard({
   onDelete,
 }: ImageCardProps) {
   const { t, language } = useI18n();
+  const [dataURL, setDataURL] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    if (dataURL) return;
-
-    App.GetAttachmentDataURL(attachment.id)
+    App.GetAttachmentThumbnailDataURL(attachment.id)
       .then((nextDataURL) => {
         if (!cancelled) {
-          onPreviewLoaded(attachment.id, nextDataURL);
+          setDataURL(nextDataURL);
         }
       })
       .catch((error) => {
@@ -57,7 +52,7 @@ function ImageCard({
     return () => {
       cancelled = true;
     };
-  }, [attachment.id, dataURL, onPreviewLoaded]);
+  }, [attachment.id]);
 
   return (
     <div className="overflow-hidden rounded-md border border-gray-200 bg-white">
@@ -159,7 +154,7 @@ export function ImageManager() {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [items, setItems] = useState<attachments.Attachment[]>([]);
-  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [previewDataURL, setPreviewDataURL] = useState('');
   const [containerWidth, setContainerWidth] = useState(0);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
@@ -188,7 +183,19 @@ export function ImageManager() {
   };
   const columnCount = getImageGridColumnCount(containerWidth);
   const rows = useMemo(() => toImageRows(visibleItems, columnCount), [columnCount, visibleItems]);
-  const previewDataURL = previewAttachment ? previews[previewAttachment.id] : '';
+  useEffect(() => {
+    setPreviewDataURL('');
+    if (!previewAttachment) return;
+    let active = true;
+    App.GetAttachmentDataURL(previewAttachment.id).then(url => {
+      if (active) setPreviewDataURL(url);
+    }).catch(() => {
+      if (!active) return;
+      setPreviewAttachment(null);
+      setMessage(t.common.error);
+    });
+    return () => { active = false; };
+  }, [previewAttachment, t.common.error]);
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollContainerRef.current,
@@ -242,13 +249,6 @@ export function ImageManager() {
     return () => {
       observer.disconnect();
     };
-  }, []);
-
-  const handlePreviewLoaded = useCallback((id: string, dataURL: string) => {
-    setPreviews((current) => {
-      if (current[id]) return current;
-      return { ...current, [id]: dataURL };
-    });
   }, []);
 
   const importFiles = async (files: File[]) => {
@@ -338,11 +338,6 @@ export function ImageManager() {
     try {
       await App.SoftDeleteAttachment(attachment.id);
       setItems((current) => current.filter((item) => item.id !== attachment.id));
-      setPreviews((current) => {
-        const next = { ...current };
-        delete next[attachment.id];
-        return next;
-      });
       setPreviewAttachment((current) => (current?.id === attachment.id ? null : current));
       setMessage(t.attachments.movedToTrash);
     } catch (error) {
@@ -458,9 +453,7 @@ export function ImageManager() {
                   <ImageCard
                     key={attachment.id}
                     attachment={attachment}
-                    dataURL={previews[attachment.id]}
                     deleting={deletingId === attachment.id}
-                    onPreviewLoaded={handlePreviewLoaded}
                     onOpenPreview={handleOpenPreview}
                     onToggleFavorite={handleToggleFavorite}
                     onCopyMarkdown={handleCopyMarkdown}

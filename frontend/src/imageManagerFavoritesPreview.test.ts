@@ -4,6 +4,14 @@ import test from 'node:test';
 
 const source = readFileSync('src/components/ImageManager.tsx', 'utf8');
 
+test('virtualized cards load only thumbnails and do not accumulate previews', () => {
+  const card = source.slice(source.indexOf('function ImageCard'), source.indexOf('export function ImageManager'));
+  assert.equal(card.includes('GetAttachmentThumbnailDataURL'), true);
+  assert.equal(card.includes('GetAttachmentDataURL'), false);
+  assert.equal(source.includes('setPreviews'), false);
+  assert.equal(source.includes('GetAttachmentDataURL(previewAttachment.id)'), true);
+});
+
 test('image manager exposes favorite controls backed by the attachment API', () => {
   assert.equal(/Heart/.test(source), true);
   assert.equal(/showFavoritesOnly/.test(source), true);
