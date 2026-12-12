@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Download, Upload, FileText, AlertCircle, Check, Key } from 'lucide-react';
+import { Download, Upload, FileText, AlertCircle, Check, Key, ShieldCheck } from 'lucide-react';
 import { useStore } from '../store';
 import { flushEditor } from '../editorFlush';
 import { formatMessage, useI18n } from '../i18n';
@@ -32,6 +32,25 @@ export function BackupView({ embedded = false }: BackupViewProps) {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [showRestoreConfirm]);
+
+  const checkHealth = async () => {
+    setLoading('health');
+    setMessage(null);
+    try {
+      await flushEditor();
+      const report = await App.CheckHealth();
+      const ok = report.databaseOK && !report.missing && !report.damaged && !report.brokenLinks;
+      const database = report.databaseOK ? t.common.success : t.common.error;
+      setMessage({ type: ok ? 'success' : 'error', text: formatMessage(t.backup.healthResult, {
+        database, notes: report.notes, history: report.history, images: report.images,
+        missing: report.missing, damaged: report.damaged, broken: report.brokenLinks,
+      }) });
+    } catch (error) {
+      setMessage({ type: 'error', text: `${t.common.error}: ${String(error)}` });
+    } finally {
+      setLoading(null);
+    }
+  };
 
   const handleBackup = async () => {
     setLoading('backup');
@@ -128,8 +147,15 @@ export function BackupView({ embedded = false }: BackupViewProps) {
       )}
 
       <div className={embedded ? '' : 'flex-1 overflow-y-auto p-6'}>
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-3 border-b border-gray-200 pb-3">
+          <button type="button" onClick={checkHealth} disabled={loading !== null}
+            className="inline-flex items-center gap-2 text-sm text-accent disabled:opacity-50">
+            <ShieldCheck size={16} />{loading === 'health' ? t.common.loading : t.backup.health}
+          </button>
+        </div>
         {message && (
           <div
+            role="status"
             className={`mb-6 p-4 rounded-xl flex items-start gap-3 ${
               message.type === 'success'
                 ? 'bg-green-50 border border-green-200'

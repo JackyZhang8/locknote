@@ -325,6 +325,8 @@ export const zhTW: Translations = {
 
   // 備份
   backup: {
+    health: '檢查資料健康狀況',
+    healthResult: '資料庫檢查：{database}。筆記 {notes}，歷史版本 {history}，圖片 {images}。檔案缺失 {missing}，損壞 {damaged}，失效圖片引用 {broken}。',
     title: '備份與還原',
     subtitle: '保護你的資料安全',
     createBackup: '建立備份',

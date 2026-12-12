@@ -323,6 +323,8 @@ export const zhCN = {
 
   // 备份
   backup: {
+    health: '检查数据健康状况',
+    healthResult: '数据库检查：{database}。笔记 {notes}，历史版本 {history}，图片 {images}。文件缺失 {missing}，损坏 {damaged}，失效图片引用 {broken}。',
     title: '备份与恢复',
     subtitle: '保护你的数据安全',
     createBackup: '创建备份',

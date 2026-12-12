@@ -14,6 +14,34 @@ import (
 	"locknote/internal/database"
 )
 
+func TestHealthReadsActualFiles(t *testing.T) {
+	service := newTestNotesService(t)
+	for _, name := range []string{"missing", "bad", "ok"} {
+		note, err := service.Create(name, "![sample](locknote-attachment://12345678-1234-1234-1234-123456789abc)")
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(service.dataDir, service.buildCipherPath("notes", note.ID))
+		switch name {
+		case "missing":
+			err = os.Remove(path)
+		case "bad":
+			err = os.WriteFile(path, []byte("bad"), 0600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	report, err := service.CheckHealth()
+	if err != nil || report.Notes != 3 || report.Missing != 1 || report.Damaged != 1 || report.BrokenLinks != 1 || !report.DatabaseOK {
+		t.Fatalf("%+v %v", report, err)
+	}
+	service.SetMasterKey(nil)
+	if _, err := service.CheckHealth(); err == nil {
+		t.Fatal("locked check")
+	}
+}
+
 func TestConcurrentSearchSaveAndLock(t *testing.T) {
 	service := newTestNotesService(t)
 	note, err := service.Create("saved", "content")

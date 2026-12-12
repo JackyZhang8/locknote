@@ -30,6 +30,10 @@ export function ConfirmClose() {
   return window['go']['main']['App']['ConfirmClose']();
 }
 
+export function CheckHealth() {
+  return window['go']['main']['App']['CheckHealth']();
+}
+
 export function CreateBackup() {
   return window['go']['main']['App']['CreateBackup']();
 }

@@ -429,6 +429,15 @@ func (a *App) UpdateSettings(autoLockMinutes int, lockOnMinimize, lockOnSleep bo
 	return c.UpdateSettings(settings)
 }
 
+func (a *App) CheckHealth() (notes.HealthReport, error) {
+	core, err := a.coreOrErr()
+	if err != nil {
+		return notes.HealthReport{}, err
+	}
+	a.UpdateActivity()
+	return core.Notes().CheckHealth()
+}
+
 func (a *App) CreateBackup() (string, error) {
 	c, coreErr := a.coreOrErr()
 	if coreErr != nil {

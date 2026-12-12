@@ -325,6 +325,8 @@ export const enUS: Translations = {
 
   // Backup
   backup: {
+    health: 'Check data health',
+    healthResult: 'Database: {database}. Notes: {notes}, revisions: {history}, images: {images}. Missing files: {missing}, damaged files: {damaged}, broken image references: {broken}.',
     title: 'Backup & Restore',
     subtitle: 'Keep your data safe',
     createBackup: 'Create Backup',
