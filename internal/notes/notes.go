@@ -307,11 +307,14 @@ func (s *Service) getMasterKey() ([]byte, error) {
 const previewMaxRunes = 200
 
 func (s *Service) extractPreview(content string) string {
-	runes := []rune(content)
-	if len(runes) <= previewMaxRunes {
-		return content
+	count := 0
+	for offset := range content {
+		if count == previewMaxRunes {
+			return strings.Clone(content[:offset])
+		}
+		count++
 	}
-	return string(runes[:previewMaxRunes])
+	return content
 }
 
 func (s *Service) Create(title, content string) (*Note, error) {

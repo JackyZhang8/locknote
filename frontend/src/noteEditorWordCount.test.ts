@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { countLines, trimUndoHistory } from './editorLimits.js';
 
 const editorSource = readFileSync('src/components/NoteEditor.tsx', 'utf8');
 const mainLayoutSource = readFileSync('src/components/MainLayout.tsx', 'utf8');
@@ -28,10 +29,19 @@ test('word count labels are localized for Chinese and English', () => {
 test('note editor can render optional line numbers beside the markdown textarea', () => {
   assert.equal(/const LINE_NUMBERS_STORAGE_KEY = 'locknote-editor-show-line-numbers';/.test(editorSource), true);
   assert.equal(/const \[showLineNumbers, setShowLineNumbers\] = useState\(true\)/.test(editorSource), true);
-  assert.equal(/const editorLineNumbers = content\.split\('\\n'\)/.test(editorSource), true);
+  assert.equal(countLines(''), 1);
+  assert.equal(countLines('first\r\nnext\n'), 3);
+  assert.equal(countLines('行\n'.repeat(100000)), 100001);
   assert.equal(/setShowLineNumbers\(saved !== 'false'\)/.test(editorSource), true);
   assert.equal(/window\.addEventListener\(LINE_NUMBERS_CHANGE_EVENT, readLineNumberPreference\)/.test(editorSource), true);
-  assert.equal(/aria-hidden="true"[\s\S]*\{editorLineNumbers\.map/.test(editorSource), true);
+  assert.equal(/aria-hidden="true"[\s\S]*\{editorLineNumbers\}/.test(editorSource), true);
+});
+
+test('undo history keeps the newest snapshot within a text budget', () => {
+  const history = Array.from({ length: 60 }, (_, index) => ({ title: String(index), content: 'abc' }));
+  assert.equal(trimUndoHistory(history).length, 50);
+  assert.deepEqual(trimUndoHistory(history, 10), history.slice(-2));
+  assert.deepEqual(trimUndoHistory(history, 1), history.slice(-1));
 });
 
 test('split editor uses an explicit two column workspace that can shrink', () => {

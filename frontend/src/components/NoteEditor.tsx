@@ -1,4 +1,6 @@
 import { indexMarkdownHeadings } from '../markdownHeadings';
+import { countLines, trimUndoHistory } from '../editorLimits';
+import { memo, useMemo } from 'react';
 import { useId, useState, useLayoutEffect, useEffect, useCallback, useRef, type ClipboardEvent as ReactClipboardEvent, type DragEvent as ReactDragEvent, type ImgHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type ComponentProps, type UIEvent as ReactUIEvent } from 'react';
 import { Eye, Edit3, Columns, Tag, History, Download, X, Plus, Check, ZoomIn, ZoomOut, ChevronUp, ChevronDown, Bold, Italic, Heading1, Heading2, List, ListOrdered, Quote, Code, Link2, Image as ImageIcon, Pilcrow, Copy, Scissors, Clipboard, ListTree, PanelRightClose } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -175,7 +177,26 @@ const markdownComponents: Components = {
   pre: PreviewCodeBlock,
 };
 
-function PreviewMarkdown({ markdown, fontSize, compact = false }: { markdown: string; fontSize: string; compact?: boolean }) {
+const MarkdownBody = memo(function MarkdownBody({ markdown }: { markdown: string }) {
+  return (
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkFlowchartFences]} components={markdownComponents} urlTransform={markdownUrlTransform}>
+      {markdown}
+    </ReactMarkdown>
+  );
+});
+
+function PreviewMarkdown({ markdown: source, fontSize, compact = false }: { markdown: string; fontSize: string; compact?: boolean }) {
+  const [delayed, setDelayed] = useState(source);
+  const deferPreview = compact && source.length >= 100_000;
+  useEffect(() => {
+    if (!deferPreview) {
+      setDelayed(source);
+      return;
+    }
+    const timer = window.setTimeout(() => setDelayed(source), 350);
+    return () => window.clearTimeout(timer);
+  }, [source, deferPreview]);
+  const markdown = deferPreview ? delayed : source;
   const { t } = useI18n();
   const headingPrefix = useId();
   const [tocOpen, setTocOpen] = useState(!compact);
@@ -252,13 +273,7 @@ function PreviewMarkdown({ markdown, fontSize, compact = false }: { markdown: st
   return (
     <div ref={previewRef} className={`flex min-w-0 ${compact ? 'gap-4' : 'gap-6'}`} style={{ fontSize }}>
       <article ref={articleRef} className="min-w-0 flex-1">
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkFlowchartFences]}
-          components={markdownComponents}
-          urlTransform={markdownUrlTransform}
-        >
-          {markdown}
-        </ReactMarkdown>
+        <MarkdownBody markdown={markdown} />
       </article>
       {toc.length > 0 && (
         <aside
@@ -440,7 +455,7 @@ export function NoteEditor({
     const stack = undoStackRef.current;
     const last = stack[stack.length - 1];
     if (last && last.title === snapshot.title && last.content === snapshot.content) return;
-    undoStackRef.current = [...stack.slice(-49), snapshot];
+    undoStackRef.current = trimUndoHistory([...stack, snapshot]);
   };
 
   const undoLastEdit = (target: EditableContextTarget | null) => {
@@ -1303,7 +1318,9 @@ export function NoteEditor({
   const previewFontSize = `${1 * fontScale}rem`;
   const fontPercent = `${Math.round(fontScale * 100)}%`;
   const bodyCharacterCount = content.trim().length;
-  const editorLineNumbers = content.split('\n');
+  const lineCount = useMemo(() => showLineNumbers && editorMode !== 'preview' ? countLines(content) : 0,
+    [content, showLineNumbers, editorMode]);
+  const editorLineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, index) => index + 1).join('\n'), [lineCount]);
   const visibleHistory = history.slice(0, visibleHistoryCount);
   const hasMoreHistory = visibleHistoryCount < history.length;
 
@@ -1565,11 +1582,7 @@ export function NoteEditor({
                   className="select-none overflow-hidden border-r border-gray-100 bg-gray-50 px-3 py-4 text-right font-mono leading-relaxed text-gray-400"
                   style={{ fontSize: contentFontSize }}
                 >
-                  {editorLineNumbers.map((_, index) => (
-                    <div key={index} className="min-w-[2.25rem] tabular-nums">
-                      {index + 1}
-                    </div>
-                  ))}
+                  <div className="min-w-[2.25rem] whitespace-pre tabular-nums">{editorLineNumbers}</div>
                 </div>
               )}
               <textarea
@@ -1605,7 +1618,7 @@ export function NoteEditor({
               className="min-h-0 flex-1 px-6 py-4 markdown-preview overflow-y-auto"
               style={{ fontSize: previewFontSize }}
             >
-              <PreviewMarkdown key={editorMode} markdown={content || `*${t.noteList.noContent}*`} fontSize={previewFontSize} compact={editorMode === 'split'} />
+              <PreviewMarkdown key={`${editorMode}:${draftSource?.id}`} markdown={content || `*${t.noteList.noContent}*`} fontSize={previewFontSize} compact={editorMode === 'split'} />
             </div>
           </div>
         )}

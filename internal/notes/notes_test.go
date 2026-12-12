@@ -15,6 +15,14 @@ import (
 	"locknote/internal/database"
 )
 
+func TestLargeUnicodePreviewBoundary(t *testing.T) {
+	service := &Service{}
+	want := strings.Repeat("文", previewMaxRunes-1) + "😀"
+	if got := service.extractPreview(want + strings.Repeat("more", 250000)); got != want {
+		t.Fatal(got)
+	}
+}
+
 func TestSearchBatches(t *testing.T) {
 	service := newTestNotesService(t)
 	for range 5 {
