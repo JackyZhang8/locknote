@@ -3,6 +3,8 @@ package database
 import "time"
 
 type BackupIndex struct {
+	Version int
+	Digests map[string]string
 	Notes   map[string]*NoteMeta
 	Images  map[string]*AttachmentMeta
 	History []*NoteHistory

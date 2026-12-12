@@ -286,6 +286,8 @@ func (s *Service) CreateImage(input CreateImageInput) (*Attachment, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 
 	ciphertext, err := s.crypto.Encrypt(key, input.Data)
 	if err != nil {
@@ -358,6 +360,8 @@ func (s *Service) GetDataURL(id string) (string, error) {
 }
 
 func (s *Service) GetThumbnailDataURL(id string) (string, error) {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -372,19 +376,25 @@ func (s *Service) GetThumbnailDataURL(id string) (string, error) {
 		return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(plaintext), nil
 	}
 
-	_, originalData, err := s.GetData(id)
+	meta, originalData, err := s.getData(id)
 	if err != nil {
 		return "", err
 	}
 	thumbnailBytes, err := makeThumbnailBytes(originalData, thumbnailMaxPixelSize)
 	if err != nil {
-		return s.GetDataURL(id)
+		return "data:" + meta.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(originalData), nil
 	}
 	_ = s.writeEncryptedBytes(buildThumbnailCipherPath(id), key, thumbnailBytes)
 	return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(thumbnailBytes), nil
 }
 
 func (s *Service) GetData(id string) (*Attachment, []byte, error) {
+	s.db.Files.RLock()
+	defer s.db.Files.RUnlock()
+	return s.getData(id)
+}
+
+func (s *Service) getData(id string) (*Attachment, []byte, error) {
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -430,14 +440,20 @@ func (s *Service) ListDeletedImages() ([]*Attachment, error) {
 }
 
 func (s *Service) SoftDelete(id string) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	return s.db.SoftDeleteAttachment(id)
 }
 
 func (s *Service) Restore(id string) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	return s.db.RestoreAttachment(id)
 }
 
 func (s *Service) Delete(id string) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	meta, err := s.db.GetAttachment(id)
 	if err != nil {
 		return err
@@ -455,6 +471,8 @@ func (s *Service) Delete(id string) error {
 }
 
 func (s *Service) SetFavorite(id string, favorite bool) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	return s.db.SetAttachmentFavorite(id, favorite)
 }
 

@@ -376,6 +376,8 @@ func (s *Service) buildCipherPath(dir, id string) string {
 }
 
 func (s *Service) Get(id string) (*Note, error) {
+	s.db.Files.RLock()
+	defer s.db.Files.RUnlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -582,18 +584,26 @@ func (s *Service) Update(id, title, content string) (*Note, error) {
 }
 
 func (s *Service) SetPinned(id string, pinned bool) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	return s.db.SetNotePinned(id, pinned)
 }
 
 func (s *Service) SoftDelete(id string) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	return s.db.SoftDeleteNote(id)
 }
 
 func (s *Service) BatchSoftDelete(ids []string) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	return s.db.BatchSoftDeleteNotes(ids)
 }
 
 func (s *Service) Restore(id string) error {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	return s.db.RestoreNote(id)
 }
 
@@ -651,6 +661,8 @@ func (s *Service) List() ([]*Note, error) {
 // 无法解密的笔记不会出现在列表中，调用方应把 Undecryptable 明确告知用户，
 // 避免密文损坏时笔记静默消失。
 func (s *Service) ListWithStatus() (*ListResult, error) {
+	s.db.Files.RLock()
+	defer s.db.Files.RUnlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -683,6 +695,8 @@ func (s *Service) ListWithStatus() (*ListResult, error) {
 }
 
 func (s *Service) Search(query string) ([]*Note, error) {
+	s.db.Files.RLock()
+	defer s.db.Files.RUnlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -797,6 +811,8 @@ type ListResult struct {
 }
 
 func (s *Service) ListPaginated(limit, offset int) (*ListResult, error) {
+	s.db.Files.RLock()
+	defer s.db.Files.RUnlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -837,6 +853,8 @@ func (s *Service) SetNotesNotebook(noteIDs []string, notebookID *string) error {
 }
 
 func (s *Service) ListDeleted() ([]*Note, error) {
+	s.db.Files.RLock()
+	defer s.db.Files.RUnlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -859,6 +877,8 @@ func (s *Service) ListDeleted() ([]*Note, error) {
 }
 
 func (s *Service) GetHistory(noteID string) ([]*Note, error) {
+	s.db.Files.RLock()
+	defer s.db.Files.RUnlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -1124,6 +1144,8 @@ func (s *Service) extractZip(zipPath, destDir string) error {
 }
 
 func (s *Service) MigrateOldNotes() (int, error) {
+	s.db.Files.Lock()
+	defer s.db.Files.Unlock()
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {

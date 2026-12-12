@@ -5,6 +5,7 @@ package backup
 
 import (
 	"archive/zip"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -48,7 +49,7 @@ type Service struct {
 }
 
 type Index interface {
-	ExportBackupIndex() ([]byte, error)
+	ExportBackupIndex(digests map[string]string) ([]byte, error)
 	RestoreBackupIndex(root string, key []byte) error
 }
 
@@ -217,6 +218,15 @@ func (s *Service) pruneRestoreSnapshots(keep int) {
 }
 
 func (s *Service) CreateBackup(outputPath string) error {
+	if s.db != nil {
+		s.db.Files.Lock()
+		defer s.db.Files.Unlock()
+		if err := s.db.RecoverFiles(); err != nil {
+			return err
+		}
+	}
+	digests := make(map[string]string)
+	var total int64
 	zipFile, err := os.CreateTemp(filepath.Dir(outputPath), ".locknote-backup-*")
 	if err != nil {
 		return err
@@ -248,6 +258,14 @@ func (s *Service) CreateBackup(outputPath string) error {
 		if relPath == indexName || skippedBackupPath(relPath) || os.SameFile(info, temporary) || (previous != nil && os.SameFile(info, previous)) {
 			return nil
 		}
+		kind, _, _ := strings.Cut(filepath.ToSlash(relPath), "/")
+		if !info.Mode().IsRegular() || filepath.Ext(relPath) != ".enc" || (kind != "notes" && kind != "history" && kind != "attachments") {
+			return nil
+		}
+		if info.Size() > maxZipFileSize || info.Size() > maxZipTotalSize-total || len(digests) >= maxZipEntries-1 {
+			return errors.New("备份超过恢复容量限制")
+		}
+		total += info.Size()
 
 		header, err := zip.FileInfoHeader(info)
 		if err != nil {
@@ -266,17 +284,25 @@ func (s *Service) CreateBackup(outputPath string) error {
 			return err
 		}
 
-		_, copyErr := io.Copy(writer, file)
+		hash := sha256.New()
+		written, copyErr := io.Copy(io.MultiWriter(writer, hash), file)
 		closeErr := file.Close()
 		if copyErr != nil {
 			return copyErr
 		}
+		if written != info.Size() {
+			return fmt.Errorf("备份期间文件发生变化: %s", relPath)
+		}
+		digests[header.Name] = fmt.Sprintf("%x", hash.Sum(nil))
 		return closeErr
 	})
 
 	if err == nil && s.index != nil {
 		var data []byte
-		data, err = s.index.ExportBackupIndex()
+		data, err = s.index.ExportBackupIndex(digests)
+		if int64(len(data)) > maxZipFileSize || int64(len(data)) > maxZipTotalSize-total {
+			err = errors.New("备份索引超过恢复容量限制")
+		}
 		if err == nil {
 			var writer io.Writer
 			writer, err = zipWriter.Create(indexName)

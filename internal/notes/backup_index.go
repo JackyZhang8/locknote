@@ -20,23 +20,39 @@ func newIndex() database.BackupIndex {
 	return database.BackupIndex{Notes: map[string]*database.NoteMeta{}, Images: map[string]*database.AttachmentMeta{}, Links: map[string][]string{}}
 }
 
-func (s *Service) ExportBackupIndex() ([]byte, error) {
+func (s *Service) ExportBackupIndex(digests map[string]string) ([]byte, error) {
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
 		return nil, err
 	}
 	index := newIndex()
+	index.Version = 1
+	index.Digests = digests
+	require := func(path string) error {
+		if digests[filepath.ToSlash(path)] == "" {
+			return fmt.Errorf("备份缺少文件: %s", path)
+		}
+		return nil
+	}
 	entries, err := s.db.ListNotes(true)
 	if err != nil {
 		return nil, err
 	}
 	for _, entry := range entries {
+		if err := require(entry.CipherPath); err != nil {
+			return nil, err
+		}
 		entry.NotebookID, entry.EncryptedTitle, entry.EncryptedPreview = nil, nil, nil
 		index.Notes[entry.ID] = entry
 		versions, err := s.db.GetNoteHistory(entry.ID)
 		if err != nil {
 			return nil, err
+		}
+		for _, version := range versions {
+			if err := require(version.CipherPath); err != nil {
+				return nil, err
+			}
 		}
 		index.History = append(index.History, versions...)
 	}
@@ -46,6 +62,9 @@ func (s *Service) ExportBackupIndex() ([]byte, error) {
 			return nil, err
 		}
 		for _, picture := range images {
+			if err := require(picture.CipherPath); err != nil {
+				return nil, err
+			}
 			index.Images[picture.ID] = picture
 		}
 	}
@@ -63,6 +82,17 @@ func (s *Service) RestoreBackupIndex(root string, key []byte) error {
 		if err != nil {
 			return nil, err
 		}
+		if saved.Version == 1 {
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return nil, err
+			}
+			name := filepath.ToSlash(rel)
+			if saved.Digests[name] != fmt.Sprintf("%x", sha256.Sum256(data)) {
+				return nil, fmt.Errorf("备份文件校验失败: %s", name)
+			}
+			delete(saved.Digests, name)
+		}
 		return s.crypto.Decrypt(key, data)
 	}
 	data, err := read(filepath.Join(root, "backup-index.enc"))
@@ -72,6 +102,9 @@ func (s *Service) RestoreBackupIndex(root string, key []byte) error {
 		}
 	} else if !os.IsNotExist(err) {
 		return err
+	}
+	if saved.Version != 0 && saved.Version != 1 {
+		return errors.New("不支持的备份版本")
 	}
 	now := time.Now()
 	versions := map[string]string{}
@@ -144,8 +177,18 @@ func (s *Service) RestoreBackupIndex(root string, key []byte) error {
 	if err != nil {
 		return err
 	}
-	if len(saved.Notes) > len(index.Notes) || len(saved.Images) > len(index.Images) {
+	if len(saved.Digests) != 0 {
 		return errors.New("备份文件不完整")
+	}
+	for id := range saved.Notes {
+		if index.Notes[id] == nil {
+			return fmt.Errorf("备份缺少笔记: %s", id)
+		}
+	}
+	for id := range saved.Images {
+		if index.Images[id] == nil {
+			return fmt.Errorf("备份缺少图片: %s", id)
+		}
 	}
 	for _, version := range saved.History {
 		if version == nil || versions[version.ID] == "" || index.Notes[version.NoteID] == nil {
@@ -154,5 +197,9 @@ func (s *Service) RestoreBackupIndex(root string, key []byte) error {
 		version.CipherPath = versions[version.ID]
 		index.History = append(index.History, version)
 	}
-	return s.db.RestoreIndex(index)
+	if err := s.db.RestoreIndex(index); err != nil {
+		return err
+	}
+	s.ClearContentCache()
+	return nil
 }

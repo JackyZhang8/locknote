@@ -8,6 +8,46 @@ import (
 	"testing"
 )
 
+func TestBackupRejectsMissingOrSubstitutedContent(t *testing.T) {
+	vault := newTestCore(t)
+	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {
+		t.Fatal(err)
+	}
+	note, err := vault.Notes().Create("one", "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta, err := vault.db.GetNote(note.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "archive.zip")
+	if err := vault.Backup().CreateBackup(archive); err != nil {
+		t.Fatal(err)
+	}
+	temp, err := vault.Backup().ExtractBackupToTemp(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer vault.Backup().CleanupTempDir(temp)
+	other, err := vault.cryptoService.Encrypt(vault.dataKey, []byte(`{"title":"two","content":"two"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(temp, meta.CipherPath), other, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.Notes().RestoreBackupIndex(temp, vault.dataKey); err == nil {
+		t.Error("accepted substituted ciphertext")
+	}
+	if err := os.Remove(filepath.Join(vault.dataDir, meta.CipherPath)); err != nil {
+		t.Fatal(err)
+	}
+	if err := vault.Backup().CreateBackup(archive); err == nil {
+		t.Error("published incomplete archive")
+	}
+}
+
 func TestLegacyRestoreAndFailedIndexRollback(t *testing.T) {
 	vault := newTestCore(t)
 	if _, err := vault.SetupPassword("original-pass", "", "ABCDEFGHJKMNPQRS"); err != nil {
