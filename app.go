@@ -195,13 +195,16 @@ func (a *App) ConfirmClose() {
 
 func (a *App) startWindowWatcher() {
 	a.windowWatcher = time.NewTicker(500 * time.Millisecond)
+	stop := a.watcherStop
+	var watcher sleepWatcher
+	watcher.resumed(suspendedTime())
 	go func() {
 		for {
 			select {
-			case <-a.watcherStop:
+			case <-stop:
 				return
 			case <-a.windowWatcher.C:
-				a.checkWindowState()
+				a.checkWindowState(watcher.resumed(suspendedTime()))
 			}
 		}
 	}()
@@ -217,17 +220,36 @@ func (a *App) stopWindowWatcher() {
 	}
 }
 
-func (a *App) checkWindowState() {
+type sleepWatcher struct {
+	previous    time.Duration
+	initialized bool
+}
+
+func (watcher *sleepWatcher) resumed(total time.Duration, valid bool) bool {
+	if !valid {
+		return false
+	}
+	woke := watcher.initialized && total-watcher.previous > 100*time.Millisecond
+	watcher.previous, watcher.initialized = total, true
+	return woke
+}
+
+func shouldLockWindow(minimized, resumed, lockOnMinimize, lockOnSleep bool) bool {
+	return minimized && lockOnMinimize || resumed && lockOnSleep
+}
+
+func (a *App) checkWindowState(resumed bool) {
 	if a.ctx == nil {
 		return
 	}
 
 	isMinimized := runtime.WindowIsMinimised(a.ctx)
 
-	if isMinimized && !a.lastMinimized {
+	minimized := isMinimized && !a.lastMinimized
+	if minimized || resumed {
 		if c := a.getCoreIfReady(); c != nil && c.IsUnlocked() {
-			settings, _ := c.GetSettings()
-			if settings != nil && settings.LockOnMinimize {
+			settings, err := c.GetSettings()
+			if err != nil || settings == nil || shouldLockWindow(minimized, resumed, settings.LockOnMinimize, settings.LockOnSleep) {
 				a.requestAutoLock()
 			}
 		}
