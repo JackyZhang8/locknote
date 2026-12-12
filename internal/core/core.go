@@ -28,12 +28,14 @@ const dataKeyVerifierPlaintext = "LOCKNOTE_DATAKEY_VERIFY_V1"
 const minPasswordLength = 6
 
 var errPasswordTooShort = errors.New("密码长度不能少于6个字符")
+var ErrVaultBusy = errors.New("该密码库已由其他实例打开，请先关闭该实例")
 
 // LockCallback 是锁定时的回调函数类型，用于通知上层（如桌面端发送事件）
 type LockCallback func()
 
 // Core 是 LockNote 的核心业务逻辑层，与平台无关
 type Core struct {
+	vaultLock         *os.File
 	db                *database.DB
 	cryptoService     *crypto.Service
 	noteService       *notes.Service
@@ -72,6 +74,18 @@ func New(dataDir string) (*Core, error) {
 	if err := os.MkdirAll(dataDir, 0700); err != nil {
 		return nil, fmt.Errorf("failed to create data dir: %w", err)
 	}
+	guard, err := os.OpenFile(filepath.Join(dataDir, ".locknote.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if guard != nil {
+			guard.Close()
+		}
+	}()
+	if err := lockVault(guard); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(filepath.Join(dataDir, "notes"), 0700); err != nil {
 		return nil, fmt.Errorf("failed to create notes dir: %w", err)
 	}
@@ -97,6 +111,7 @@ func New(dataDir string) (*Core, error) {
 	}
 
 	c := &Core{
+		vaultLock:         guard,
 		db:                db,
 		cryptoService:     crypto.NewService(),
 		noteService:       notes.NewService(db, dataDir),
@@ -110,11 +125,16 @@ func New(dataDir string) (*Core, error) {
 	}
 
 	c.backupService = backup.NewIndexedService(dataDir, c.noteService, db)
+	guard = nil
 	return c, nil
 }
 
 // Close 关闭 Core，释放资源
 func (c *Core) Close() {
+	if c.db != nil {
+		c.db.Files.Lock()
+		defer c.db.Files.Unlock()
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.lockTimer != nil {
@@ -122,6 +142,10 @@ func (c *Core) Close() {
 	}
 	if c.db != nil {
 		c.db.Close()
+	}
+	if c.vaultLock != nil {
+		c.vaultLock.Close()
+		c.vaultLock = nil
 	}
 }
 

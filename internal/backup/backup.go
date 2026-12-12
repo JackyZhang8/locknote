@@ -66,7 +66,7 @@ func NewService(dataDir string) *Service {
 
 func skippedBackupPath(name string) bool {
 	name = filepath.ToSlash(filepath.Clean(name))
-	if sensitiveFiles[filepath.Base(name)] {
+	if sensitiveFiles[filepath.Base(name)] || strings.EqualFold(filepath.Base(name), ".locknote.lock") {
 		return true
 	}
 	root, _, _ := strings.Cut(name, "/")

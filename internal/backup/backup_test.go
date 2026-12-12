@@ -12,6 +12,14 @@ import (
 	"locknote/internal/crypto"
 )
 
+func TestRestoreExcludesVaultLock(t *testing.T) {
+	for _, name := range []string{".locknote.lock", ".LOCKNOTE.LOCK"} {
+		if _, _, safe := safeZipDestination(t.TempDir(), name); safe {
+			t.Fatal(name)
+		}
+	}
+}
+
 func TestLowSpacePreservesArchiveAndRejectsExtraction(t *testing.T) {
 	service := NewService(t.TempDir())
 	targetDir := t.TempDir()
