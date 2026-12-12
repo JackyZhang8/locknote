@@ -114,6 +114,13 @@ function AppRoot() {
   const [startupProgress, setStartupProgress] = useState(8);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [draftsChecked, setDraftsChecked] = useState(false);
+  useEffect(() => {
+    if (!isUnlocked || !draftsChecked) return;
+    const run = () => App.RunAutomaticBackup().catch(() => console.warn('Daily backup failed'));
+    run();
+    const timer = window.setInterval(run, 15 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [isUnlocked, draftsChecked]);
 
   useEffect(() => {
     if (!loading) {

@@ -325,6 +325,7 @@ export const zhCN = {
 
   // 备份
   backup: {
+    daily: '解锁后每天自动备份至数据目录下的 auto-backups，保留最近 7 份',
     health: '检查数据健康状况',
     healthResult: '数据库检查：{database}。笔记 {notes}，历史版本 {history}，图片 {images}。文件缺失 {missing}，损坏 {damaged}，失效图片引用 {broken}。',
     title: '备份与恢复',

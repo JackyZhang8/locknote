@@ -327,6 +327,7 @@ export const enUS: Translations = {
 
   // Backup
   backup: {
+    daily: 'Back up daily while unlocked. Keep 7 copies in auto-backups under the data directory.',
     health: 'Check data health',
     healthResult: 'Database: {database}. Notes: {notes}, revisions: {history}, images: {images}. Missing files: {missing}, damaged files: {damaged}, broken image references: {broken}.',
     title: 'Backup & Restore',

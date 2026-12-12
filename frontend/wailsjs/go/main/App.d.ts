@@ -23,6 +23,10 @@ export function ConfirmAutoLock(arg1:number):Promise<void>;
 
 export function ConfirmClose():Promise<void>;
 
+export function AutomaticBackupEnabled():Promise<boolean>;
+export function SetAutomaticBackup(enabled:boolean):Promise<void>;
+export function RunAutomaticBackup():Promise<void>;
+
 export function CheckHealth():Promise<{databaseOK:boolean;notes:number;history:number;images:number;missing:number;damaged:number;brokenLinks:number}>;
 
 export function UnusedImages():Promise<Array<string>>;

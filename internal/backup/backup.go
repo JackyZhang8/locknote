@@ -69,7 +69,7 @@ func skippedBackupPath(name string) bool {
 		return true
 	}
 	root, _, _ := strings.Cut(name, "/")
-	return root == "restore-snapshots" || root == "migration-snapshots"
+	return root == "restore-snapshots" || root == "migration-snapshots" || root == "auto-backups"
 }
 
 func safeZipDestination(root, name string) (string, string, bool) {
@@ -218,6 +218,10 @@ func (s *Service) pruneRestoreSnapshots(keep int) {
 }
 
 func (s *Service) CreateBackup(outputPath string) error {
+	return s.createBackup(outputPath, "")
+}
+
+func (s *Service) createBackup(outputPath, marker string) error {
 	if s.db != nil {
 		s.db.Files.Lock()
 		defer s.db.Files.Unlock()
@@ -239,6 +243,9 @@ func (s *Service) CreateBackup(outputPath string) error {
 	}
 
 	zipWriter := zip.NewWriter(zipFile)
+	if err := zipWriter.SetComment(marker); err != nil {
+		return errors.Join(err, zipFile.Close())
+	}
 
 	err = filepath.Walk(s.dataDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {

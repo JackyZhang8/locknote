@@ -327,6 +327,7 @@ export const zhTW: Translations = {
 
   // 備份
   backup: {
+    daily: '解鎖後每天自動備份至資料目錄下的 auto-backups，保留最近 7 份',
     health: '檢查資料健康狀況',
     healthResult: '資料庫檢查：{database}。筆記 {notes}，歷史版本 {history}，圖片 {images}。檔案缺失 {missing}，損壞 {damaged}，失效圖片引用 {broken}。',
     title: '備份與還原',

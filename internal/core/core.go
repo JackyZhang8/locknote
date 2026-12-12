@@ -46,6 +46,7 @@ type Core struct {
 	dataDir           string
 
 	setupMu               sync.Mutex
+	dailyMu               sync.Mutex
 	settingsMu            sync.Mutex
 	autoLockMinutes       int
 	autoLockMinutesLoaded bool

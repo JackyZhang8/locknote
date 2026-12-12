@@ -438,6 +438,31 @@ func (a *App) UnusedImages() ([]string, error) {
 	return core.Notes().UnusedImages()
 }
 
+func (a *App) AutomaticBackupEnabled() (bool, error) {
+	vault, err := a.coreOrErr()
+	if err != nil {
+		return false, err
+	}
+	return vault.AutomaticBackupEnabled()
+}
+
+func (a *App) SetAutomaticBackup(enabled bool) error {
+	vault, err := a.coreOrErr()
+	if err != nil {
+		return err
+	}
+	return vault.SetAutomaticBackup(enabled)
+}
+
+func (a *App) RunAutomaticBackup() error {
+	vault, err := a.coreOrErr()
+	if err != nil {
+		return err
+	}
+	_, err = vault.RunAutomaticBackup(time.Now())
+	return err
+}
+
 func (a *App) CheckHealth() (notes.HealthReport, error) {
 	core, err := a.coreOrErr()
 	if err != nil {

@@ -34,6 +34,10 @@ export function UnusedImages() {
   return window['go']['main']['App']['UnusedImages']();
 }
 
+export function AutomaticBackupEnabled() { return window.go.main.App.AutomaticBackupEnabled(); }
+export function SetAutomaticBackup(enabled) { return window.go.main.App.SetAutomaticBackup(enabled); }
+export function RunAutomaticBackup() { return window.go.main.App.RunAutomaticBackup(); }
+
 export function CheckHealth() {
   return window['go']['main']['App']['CheckHealth']();
 }

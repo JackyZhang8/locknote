@@ -17,6 +17,24 @@ export function BackupView({ embedded = false }: BackupViewProps) {
   const [showRestoreConfirm, setShowRestoreConfirm] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [importKey, setImportKey] = useState('');
+  const [daily, setDaily] = useState<boolean | null>(null);
+  useEffect(() => {
+    App.AutomaticBackupEnabled().then(setDaily).catch(() => setMessage({ type: 'error', text: t.common.error }));
+  }, [t.common.error]);
+
+  const toggleDaily = async (enabled: boolean) => {
+    setLoading('daily');
+    setMessage(null);
+    try {
+      await App.SetAutomaticBackup(enabled);
+      setDaily(enabled);
+      if (enabled) await App.RunAutomaticBackup();
+    } catch {
+      setMessage({ type: 'error', text: `${t.backup.daily}: ${t.common.error}` });
+    } finally {
+      setLoading(null);
+    }
+  };
 
   useEffect(() => {
     if (!showRestoreConfirm) return;
@@ -184,9 +202,11 @@ export function BackupView({ embedded = false }: BackupViewProps) {
                 <p className="text-sm text-gray-500">{t.backup.createBackupDesc}</p>
               </div>
             </div>
-            <p className="text-sm text-gray-600 mb-4">
-              {t.backup.createBackupDesc}
-            </p>
+            <label className="flex gap-2 items-start text-sm text-gray-600 mb-4">
+              <input type="checkbox" className="mt-1" checked={daily === true} disabled={daily === null || loading !== null}
+                onChange={event => void toggleDaily(event.target.checked)} />
+              {t.backup.daily}
+            </label>
             <button
               onClick={handleBackup}
               disabled={loading !== null}
