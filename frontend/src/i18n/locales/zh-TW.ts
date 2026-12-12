@@ -14,6 +14,7 @@ export const zhTW: Translations = {
     noData: '暫無資料',
     success: '成功',
     error: '錯誤',
+    recoverDrafts: '發現 {count} 篇未儲存的草稿。要還原為新筆記嗎？取消後將保留草稿，下次解鎖時再詢問。',
     warning: '警告',
     tip: '提示',
     yes: '是',

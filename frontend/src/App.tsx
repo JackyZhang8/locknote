@@ -113,6 +113,7 @@ function AppRoot() {
   const [startupMessage, setStartupMessage] = useState(t.startup.starting);
   const [startupProgress, setStartupProgress] = useState(8);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [draftsChecked, setDraftsChecked] = useState(false);
 
   useEffect(() => {
     if (!loading) {
@@ -294,11 +295,28 @@ function AppRoot() {
   }, [t.common.error]);
 
   useEffect(() => {
-    if (!isUnlocked) return;
-    void flushEditor().catch((error) => {
-      if (useStore.getState().isUnlocked) alert(`${t.common.error}：${String(error)}`);
+    if (!isUnlocked) {
+      setDraftsChecked(false);
+      return;
+    }
+    let active = true;
+    const checkDrafts = async () => {
+      await flushEditor();
+      if (!active) return;
+      const ids = await App.ListDraftIDs();
+      if (!active || !ids.length || !window.confirm(formatMessage(t.common.recoverDrafts, { count: ids.length }))) return;
+      for (const id of ids) {
+        if (!active || !useStore.getState().isUnlocked) return;
+        await App.RecoverDraft(id);
+      }
+    };
+    void checkDrafts().catch((error) => {
+      if (active && useStore.getState().isUnlocked) alert(`${t.common.error}：${String(error)}`);
+    }).finally(() => {
+      if (active) setDraftsChecked(true);
     });
-  }, [isUnlocked, t.common.error]);
+    return () => { active = false; };
+  }, [isUnlocked, t.common.error, t.common.recoverDrafts]);
 
   // Track user activity to reset the idle lock timer
   useEffect(() => {
@@ -350,6 +368,8 @@ function AppRoot() {
   if (!isUnlocked) {
     return <LockScreen />;
   }
+
+  if (!draftsChecked) return <div className="h-screen bg-background" />;
 
   return (
     <Suspense fallback={<div className="h-screen bg-background" />}>

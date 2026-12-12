@@ -26,12 +26,13 @@ import (
 )
 
 type Service struct {
-	db        *database.DB
-	dataDir   string
-	crypto    *crypto.Service
-	masterKey []byte
-	mu        sync.RWMutex
-	cacheMu   sync.Mutex
+	draftSession string
+	db           *database.DB
+	dataDir      string
+	crypto       *crypto.Service
+	masterKey    []byte
+	mu           sync.RWMutex
+	cacheMu      sync.Mutex
 	// contentCache 是解密后正文的 LRU 缓存，用于加速列表与搜索。
 	contentCache map[string]*list.Element
 	cacheOrder   *list.List
@@ -157,6 +158,7 @@ func (s *Service) noteFromMeta(meta *database.NoteMeta, key []byte, dbTags []*da
 
 func NewService(db *database.DB, dataDir string) *Service {
 	return &Service{
+		draftSession: uuid.NewString(),
 		db:           db,
 		dataDir:      dataDir,
 		crypto:       crypto.NewService(),
@@ -293,6 +295,10 @@ func (s *Service) extractPreview(content string) string {
 func (s *Service) Create(title, content string) (*Note, error) {
 	s.db.Files.Lock()
 	defer s.db.Files.Unlock()
+	return s.create(title, content, "")
+}
+
+func (s *Service) create(title, content, recoveredDraft string) (*Note, error) {
 	key, err := s.getMasterKey()
 	defer clear(key)
 	if err != nil {
@@ -351,7 +357,7 @@ func (s *Service) Create(title, content string) (*Note, error) {
 		if err := fsutil.Commit(tempPath, fullPath); err != nil {
 			return err
 		}
-		return s.db.CreateNote(meta)
+		return s.db.CreateNote(meta, recoveredDraft)
 	})
 	if err != nil {
 		return nil, err
@@ -548,7 +554,7 @@ func (s *Service) Update(id, title, content string) (*Note, error) {
 		if err := fsutil.Commit(tempPath, fullPath); err != nil {
 			return err
 		}
-		return s.db.UpdateNoteAndCreateHistory(meta, historyRecord)
+		return s.db.UpdateNoteAndCreateHistory(meta, historyRecord, s.draftSession+":"+id)
 	})
 	if err != nil {
 		return nil, err

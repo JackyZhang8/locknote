@@ -47,6 +47,38 @@ func (a *App) GetNote(id string) (*notes.Note, error) {
 	return c.Notes().Get(id)
 }
 
+func (a *App) SaveDraft(id, title, content string) error {
+	core, err := a.coreOrErr()
+	if err != nil {
+		return err
+	}
+	return core.Notes().SaveDraft(id, title, content)
+}
+
+func (a *App) ListDraftIDs() ([]string, error) {
+	core, err := a.coreOrErr()
+	if err != nil {
+		return nil, err
+	}
+	drafts, err := core.Notes().ListDrafts()
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(drafts))
+	for _, draft := range drafts {
+		ids = append(ids, draft.ID)
+	}
+	return ids, nil
+}
+
+func (a *App) RecoverDraft(id string) error {
+	core, err := a.coreOrErr()
+	if err != nil {
+		return err
+	}
+	return core.Notes().RecoverDraft(id)
+}
+
 func (a *App) UpdateNote(id, title, content string) (*notes.Note, error) {
 	c, coreErr := a.coreOrErr()
 	if coreErr != nil {

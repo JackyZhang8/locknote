@@ -235,6 +235,11 @@ func (d *migration) apply() error {
 	schema := `
 	CREATE TABLE IF NOT EXISTS file_undo(path TEXT PRIMARY KEY, original BLOB);
 	CREATE TABLE IF NOT EXISTS restore_undo(path TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
+	CREATE TABLE IF NOT EXISTS note_drafts(
+		id TEXT PRIMARY KEY,
+		note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+		body BLOB NOT NULL
+	);
 	CREATE TABLE IF NOT EXISTS master_password (
 		id INTEGER PRIMARY KEY CHECK (id = 1),
 		salt BLOB NOT NULL,
@@ -431,7 +436,7 @@ func (d *DB) GetMasterPassword() (*MasterPassword, error) {
 	return &mp, nil
 }
 
-func (d *DB) CreateNote(note *NoteMeta) error {
+func (d *DB) CreateNote(note *NoteMeta, recoveredDraft string) error {
 	tx, err := d.db.Begin()
 	if err != nil {
 		return err
@@ -443,6 +448,15 @@ func (d *DB) CreateNote(note *NoteMeta) error {
 	`, note.ID, note.CipherPath, note.CreatedAt, note.UpdatedAt, note.Pinned, note.NotebookID, note.EncryptedTitle, note.EncryptedPreview)
 	if err != nil {
 		return err
+	}
+	if recoveredDraft != "" {
+		result, err := tx.Exec(`DELETE FROM note_drafts WHERE id=?`, recoveredDraft)
+		if err != nil {
+			return err
+		}
+		if count, err := result.RowsAffected(); err != nil || count != 1 {
+			return fmt.Errorf("草稿已不存在: %s", recoveredDraft)
+		}
 	}
 	return commitFiles(tx)
 }
@@ -485,7 +499,7 @@ func (d *DB) RestoreNote(id string) error {
 	return err
 }
 
-func (d *DB) UpdateNoteAndCreateHistory(note *NoteMeta, h *NoteHistory) error {
+func (d *DB) UpdateNoteAndCreateHistory(note *NoteMeta, h *NoteHistory, draftID string) error {
 	tx, err := d.db.Begin()
 	if err != nil {
 		return err
@@ -500,6 +514,9 @@ func (d *DB) UpdateNoteAndCreateHistory(note *NoteMeta, h *NoteHistory) error {
 		return err
 	}
 
+	if _, err := tx.Exec(`DELETE FROM note_drafts WHERE note_id=? AND id=?`, note.ID, draftID); err != nil {
+		return err
+	}
 	if h != nil {
 		_, err = tx.Exec(`
 			INSERT INTO note_history (id, note_id, cipher_path, created_at)

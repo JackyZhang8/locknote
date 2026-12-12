@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getEditorDraft, runAfterEditorSave, stageEditorSave } from './editorFlush.js';
+import { flushEditor, getEditorDraft, runAfterEditorSave, stageEditorSave } from './editorFlush.js';
+
+test('a pending checkpoint finishes before the final note write', async () => {
+  const events: string[] = [];
+  let finish!: () => void;
+  const blocked = new Promise<void>((resolve) => { finish = resolve; });
+  stageEditorSave('checkpoint', { title: 'test', content: 'text' }, async () => {
+    events.push('saved');
+  }, async () => {
+    events.push('checkpoint');
+    await blocked;
+  });
+  await new Promise(resolve => setTimeout(resolve, 300));
+  const saving = flushEditor();
+  await Promise.resolve();
+  assert.deepEqual(events, ['checkpoint']);
+  finish();
+  await saving;
+  assert.deepEqual(events, ['checkpoint', 'saved']);
+});
 
 test('lock or close waits for in-flight and newly staged drafts', async () => {
   const events: string[] = [];

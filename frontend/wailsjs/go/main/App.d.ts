@@ -69,6 +69,12 @@ export function GetDataDir():Promise<string>;
 
 export function GetNote(arg1:string):Promise<notes.Note>;
 
+export function SaveDraft(arg1:string,arg2:string,arg3:string):Promise<void>;
+
+export function ListDraftIDs():Promise<Array<string>>;
+
+export function RecoverDraft(arg1:string):Promise<void>;
+
 export function GetNoteHistory(arg1:string):Promise<Array<notes.Note>>;
 
 export function GetPasswordHint():Promise<string>;

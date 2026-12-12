@@ -5,7 +5,9 @@ export interface EditorDraft {
   content: string;
 }
 
-const drafts = new Map<string, { draft: EditorDraft; save: EditorFlushHandler }>();
+const drafts = new Map<string, { draft: EditorDraft; save: EditorFlushHandler; checkpoint?: EditorFlushHandler }>();
+let checkpointTimer: ReturnType<typeof setTimeout> | null = null;
+let checkpointing: Promise<void> | null = null;
 let writing: Promise<void> | null = null;
 let transition: Promise<void> | null = null;
 
@@ -13,11 +15,32 @@ export function getEditorDraft(noteId: string): EditorDraft | undefined {
   return drafts.get(noteId)?.draft;
 }
 
-export function stageEditorSave(noteId: string, draft: EditorDraft, save: EditorFlushHandler) {
-  drafts.set(noteId, { draft, save });
+function scheduleCheckpoint() {
+  if (checkpointTimer || writing || checkpointing) return;
+  if (![...drafts.values()].some(entry => entry.checkpoint)) return;
+  checkpointTimer = setTimeout(() => {
+    checkpointTimer = null;
+    const jobs = [...drafts.values()].flatMap(entry => {
+      const job = entry.checkpoint;
+      entry.checkpoint = undefined;
+      return job ? [Promise.resolve().then(job).catch(error => console.error('Draft checkpoint failed:', error))] : [];
+    });
+    checkpointing = Promise.all(jobs).then(() => {
+      checkpointing = null;
+      scheduleCheckpoint();
+    });
+  }, 250);
+}
+
+export function stageEditorSave(noteId: string, draft: EditorDraft, save: EditorFlushHandler, checkpoint?: EditorFlushHandler) {
+  drafts.set(noteId, { draft, save, checkpoint });
+  scheduleCheckpoint();
 }
 
 async function writeDrafts() {
+  if (checkpointTimer) clearTimeout(checkpointTimer);
+  checkpointTimer = null;
+  if (checkpointing) await checkpointing;
   while (drafts.size > 0) {
     const [noteId, pending] = drafts.entries().next().value!;
     await pending.save();
@@ -26,7 +49,10 @@ async function writeDrafts() {
 }
 
 export async function flushEditor(): Promise<void> {
-  writing ??= Promise.resolve().then(writeDrafts).finally(() => { writing = null; });
+  writing ??= Promise.resolve().then(writeDrafts).finally(() => {
+    writing = null;
+    scheduleCheckpoint();
+  });
   await writing;
 }
 

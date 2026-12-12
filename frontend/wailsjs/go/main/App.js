@@ -118,6 +118,18 @@ export function GetDataDir() {
   return window['go']['main']['App']['GetDataDir']();
 }
 
+export function SaveDraft(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveDraft'](arg1, arg2, arg3);
+}
+
+export function ListDraftIDs() {
+  return window['go']['main']['App']['ListDraftIDs']();
+}
+
+export function RecoverDraft(arg1) {
+  return window['go']['main']['App']['RecoverDraft'](arg1);
+}
+
 export function GetNote(arg1) {
   return window['go']['main']['App']['GetNote'](arg1);
 }

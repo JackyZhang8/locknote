@@ -13,6 +13,51 @@ import (
 	"locknote/internal/database"
 )
 
+func TestEncryptedDraftRecovery(t *testing.T) {
+	service := newTestNotesService(t)
+	note, err := service.Create("saved", "original")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.SaveDraft(note.ID, "changed", "unsaved draft text"); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := service.db.Drafts()
+	if err != nil || len(stored) != 1 {
+		t.Fatal(err)
+	}
+	if bytes.Contains(stored[0].Body, []byte("unsaved draft text")) {
+		t.Fatal("draft stored in plaintext")
+	}
+	reopened := NewService(service.db, service.dataDir)
+	if _, err := reopened.ListDrafts(); err == nil {
+		t.Fatal("read drafts while locked")
+	}
+	reopened.SetMasterKey(bytes.Repeat([]byte{6}, 32))
+	drafts, err := reopened.ListDrafts()
+	if err != nil || len(drafts) != 1 || drafts[0].Content != "unsaved draft text" {
+		t.Fatalf("drafts: %+v %v", drafts, err)
+	}
+	if err := reopened.RecoverDraft(drafts[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if old, err := reopened.Get(note.ID); err != nil || old.Content != "original" {
+		t.Fatal("overwrote original")
+	}
+	if list, err := reopened.List(); err != nil || len(list) != 2 {
+		t.Fatal("missing recovery copy", err)
+	}
+	if err := reopened.SaveDraft(note.ID, "next", "next"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reopened.Update(note.ID, "next", "next"); err != nil {
+		t.Fatal(err)
+	}
+	if remaining, err := reopened.ListDrafts(); err != nil || len(remaining) != 0 {
+		t.Fatal("stale draft", err)
+	}
+}
+
 func TestUpdatePreservesUnreadableOriginal(t *testing.T) {
 	service := newTestNotesService(t)
 	note, err := service.Create("original", "content")

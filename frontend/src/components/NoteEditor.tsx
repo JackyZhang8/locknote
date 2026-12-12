@@ -671,7 +671,7 @@ export function NoteEditor({
         setNotes(safeNotes);
         onNotesReloaded?.(safeNotes);
       }).catch((error) => console.error('Failed to refresh notes:', error));
-    });
+    }, () => App.SaveDraft(selectedNote.id, title, content));
 
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);

@@ -12,6 +12,7 @@ export const zhCN = {
     noData: '暂无数据',
     success: '成功',
     error: '错误',
+    recoverDrafts: '发现 {count} 篇未保存的草稿。要恢复为新笔记吗？取消后将保留草稿，下次解锁时再询问。',
     warning: '警告',
     tip: '提示',
     yes: '是',

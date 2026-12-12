@@ -14,6 +14,7 @@ export const enUS: Translations = {
     noData: 'No data',
     success: 'Success',
     error: 'Error',
+    recoverDrafts: 'Found {count} unsaved drafts. Recover them as new notes? Cancel to keep them and ask again at the next unlock.',
     warning: 'Warning',
     tip: 'Tip',
     yes: 'Yes',
