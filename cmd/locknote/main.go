@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"embed"
+	"locknote/frontend"
 	"locknote/internal/apperror"
 
 	"github.com/wailsapp/wails/v2"
@@ -16,9 +16,6 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
-
-//go:embed all:frontend/dist
-var assets embed.FS
 
 func formatAppError(err error) any {
 	return apperror.PublicMessage(err)
@@ -45,7 +42,7 @@ func main() {
 		Width:  1200,
 		Height: 800,
 		AssetServer: &assetserver.Options{
-			Assets: assets,
+			Assets: frontend.Assets,
 		},
 		BackgroundColour: &options.RGBA{R: 244, G: 251, B: 246, A: 1},
 		// 启动时先隐藏窗口，等前端把首屏（启动进度页）绘制完成后再显示，

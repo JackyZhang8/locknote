@@ -91,6 +91,7 @@ build_one() {
 }
 
 sync_icon
+cd "$ROOT_DIR/cmd/locknote"
 
 case "$PLATFORM" in
   darwin|windows|linux)

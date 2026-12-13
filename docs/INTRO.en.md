@@ -80,16 +80,16 @@ go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
 ```bash
 cd frontend && npm install && cd ..
-wails dev
+(cd cmd/locknote && wails dev)
 ```
 
 ### Build
 
 ```bash
-wails build
+(cd cmd/locknote && wails build)
 ```
 
-For multi-platform builds and additional flags, see `build.md` and `build.sh` in the project root.
+For multi-platform builds and additional flags, see `build.sh` in the project root.
 
 ## Version
 

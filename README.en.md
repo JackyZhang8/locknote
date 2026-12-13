@@ -8,7 +8,7 @@ Official Website: https://locknote.app
 
 Author: LockNote.app <support@locknote.app>
 
-![LockNote.app Screenshot](./screenshot/locknote-screen-en.png)
+![LockNote.app Screenshot](./docs/screenshots/locknote-screen-en.png)
 
 ## Features
 
@@ -60,7 +60,7 @@ cd frontend
 npm install
 cd ..
 
-wails dev
+(cd cmd/locknote && wails dev)
 ```
 
 ### Tests
@@ -69,8 +69,8 @@ Before committing, run the same checks as CI (`.github/workflows/ci.yml`):
 
 ```bash
 # Backend
-go vet ./internal/... .
-go test ./internal/... .
+go vet ./...
+go test ./...
 
 # Frontend
 cd frontend
@@ -108,7 +108,7 @@ In preview, switch between the rendered diagram and source code, then use zoom o
 ## Build
 
 ```bash
-wails build
+(cd cmd/locknote && wails build)
 ```
 
 For platform-specific builds, use the helper script:
@@ -121,7 +121,7 @@ For platform-specific builds, use the helper script:
 ./build.sh all
 ```
 
-See [build.md](./build.md) and [build.sh](./build.sh) for additional build options.
+See [build.sh](./build.sh) for additional build options.
 
 ## Download & Run
 
@@ -183,9 +183,11 @@ sudo apt install libgtk-3-0 libwebkit2gtk-4.0-37
 
 ```
 locknote/
-├── main.go                 # Entry
-├── app.go                  # App core logic
-├── api_*.go                # Wails desktop APIs grouped by domain
+├── cmd/locknote/           # Desktop entry, Wails APIs and package tests
+│   ├── main.go
+│   ├── app.go
+│   ├── api_*.go
+│   └── wails.json          # Desktop build and development configuration
 ├── build.sh                # Multi-platform build helper
 ├── internal/
 │   ├── apperror/           # Application error codes and classification
@@ -202,9 +204,10 @@ locknote/
 │   ├── tags/               # Tags service
 │   ├── todos/              # Todo service
 │   └── version/            # Single source of truth for the version
-├── mobile/                 # Mobile bridge package
+├── mobile/                 # Mobile bridge package and Mobile.xcframework
 ├── tests/source/           # Cross-file source contract tests
 ├── frontend/
+│   ├── assets.go           # Embed the frontend build output
 │   ├── src/
 │   │   ├── appError.ts     # Application error handling and localization
 │   │   ├── components/     # React components
@@ -213,12 +216,17 @@ locknote/
 │   │   └── assets/         # Frontend assets
 │   ├── wailsjs/            # Generated Wails bindings
 │   └── ...
+├── icons/                  # Application icons
+├── build/                  # Platform packaging resources and build output
 └── docs/
+    ├── screenshots/        # README screenshots
+    ├── changelog/          # Release notes in English and Chinese
+    ├── plans/              # Implementation plans
     ├── INTRO.en.md         # English introduction
     └── INTRO.zh-CN.md      # Chinese introduction
 ```
 
-The Wails entry point, same-package APIs, and tests of unexported functions remain at the root.
+Desktop Go code and package tests live in cmd/locknote/; shared services live in internal/. The Go module files stay at the root. Run Wails commands in cmd/locknote/; build output remains in build/bin/ at the repository root.
 Source contract tests live in tests/source/: run go test ./tests/source, or go test ./... for all Go tests.
 
 ## Security Model
@@ -238,9 +246,9 @@ Backups contain only notes, history, and attachments; they do not contain tags, 
 
 ## Changelog
 
-- [v1.1.2](./CHANGELOG-1.1.2.md)
-- [v1.1.0](./CHANGELOG-1.1.0.md)
-- [v1.0.9](./CHANGELOG-1.0.9.md)
+- [v1.1.2](./docs/changelog/CHANGELOG-1.1.2.md)
+- [v1.1.0](./docs/changelog/CHANGELOG-1.1.0.md)
+- [v1.0.9](./docs/changelog/CHANGELOG-1.0.9.md)
 
 ## Version
 

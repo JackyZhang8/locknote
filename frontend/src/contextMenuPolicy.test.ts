@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const appSource = readFileSync('src/App.tsx', 'utf8');
 const editorSource = readFileSync('src/components/NoteEditor.tsx', 'utf8');
-const mainSource = readFileSync('../main.go', 'utf8');
+const mainSource = readFileSync('../cmd/locknote/main.go', 'utf8');
 const zhCNSource = readFileSync('src/i18n/locales/zh-CN.ts', 'utf8');
 const zhTWSource = readFileSync('src/i18n/locales/zh-TW.ts', 'utf8');
 const enUSSource = readFileSync('src/i18n/locales/en-US.ts', 'utf8');

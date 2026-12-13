@@ -8,7 +8,7 @@
 
 作者：LockNote.app <support@locknote.app>
 
-![LockNote.app Screenshot](./screenshot/locknote-screen-cn.png)
+![LockNote.app Screenshot](./docs/screenshots/locknote-screen-cn.png)
 
 ## 功能特性
 
@@ -60,7 +60,7 @@ cd frontend
 npm install
 cd ..
 
-wails dev
+(cd cmd/locknote && wails dev)
 ```
 
 ### 测试
@@ -69,8 +69,8 @@ wails dev
 
 ```bash
 # 后端
-go vet ./internal/... .
-go test ./internal/... .
+go vet ./...
+go test ./...
 
 # 前端
 cd frontend
@@ -106,7 +106,7 @@ npm test
 ## 构建
 
 ```bash
-wails build
+(cd cmd/locknote && wails build)
 ```
 
 如需按平台构建，可使用辅助脚本：
@@ -119,7 +119,7 @@ wails build
 ./build.sh all
 ```
 
-更多构建参数见 [build.md](./build.md) 和 [build.sh](./build.sh)。
+更多构建参数见 [build.sh](./build.sh)。
 
 ## 下载与运行
 
@@ -181,9 +181,11 @@ sudo apt install libgtk-3-0 libwebkit2gtk-4.0-37
 
 ```
 locknote/
-├── main.go                 # 应用入口
-├── app.go                  # 应用核心逻辑
-├── api_*.go                # 按业务领域拆分的 Wails 桌面接口
+├── cmd/locknote/           # 桌面入口、Wails 接口及同包测试
+│   ├── main.go
+│   ├── app.go
+│   ├── api_*.go
+│   └── wails.json          # 桌面构建与开发配置
 ├── build.sh                # 多平台构建脚本
 ├── internal/
 │   ├── apperror/           # 应用错误码与错误识别
@@ -200,9 +202,10 @@ locknote/
 │   ├── tags/               # 标签服务
 │   ├── todos/              # 待办服务
 │   └── version/            # 版本号单一来源
-├── mobile/                 # 移动端桥接包
+├── mobile/                 # 移动端桥接包与 Mobile.xcframework
 ├── tests/source/           # 跨文件源码契约测试
 ├── frontend/
+│   ├── assets.go           # 嵌入前端构建产物
 │   ├── src/
 │   │   ├── appError.ts     # 应用错误识别与本地化
 │   │   ├── components/     # React 组件
@@ -211,12 +214,17 @@ locknote/
 │   │   └── assets/         # 前端资源
 │   ├── wailsjs/            # 生成的 Wails 绑定
 │   └── ...
+├── icons/                  # 应用图标资源
+├── build/                  # 平台打包资源与构建产物
 └── docs/
+    ├── screenshots/        # README 截图
+    ├── changelog/          # 各版本中英文更新日志
+    ├── plans/              # 实施计划
     ├── INTRO.en.md         # 英文介绍
     └── INTRO.zh-CN.md      # 中文介绍
 ```
 
-根目录保留 Wails 入口及同包 API；依赖未导出函数的单元测试随实现保留在根目录。
+桌面 Go 代码与同包单元测试集中在 cmd/locknote/，共享业务代码位于 internal/；go.mod 与 go.sum 保留在根目录。Wails 命令在 cmd/locknote/ 中运行，构建产物仍输出到根目录 build/bin/。
 源码契约测试统一位于 tests/source/，可运行 go test ./tests/source；完整 Go 测试运行 go test ./...。
 
 ## 安全模型
@@ -236,9 +244,9 @@ LockNote 使用加密密钥保护笔记正文、标题和预览、历史版本�
 
 ## 更新日志
 
-- [v1.1.2](./CHANGELOG-1.1.2.zh-CN.md)
-- [v1.1.0](./CHANGELOG-1.1.0.zh-CN.md)
-- [v1.0.9](./CHANGELOG-1.0.9.zh-CN.md)
+- [v1.1.2](./docs/changelog/CHANGELOG-1.1.2.zh-CN.md)
+- [v1.1.0](./docs/changelog/CHANGELOG-1.1.0.zh-CN.md)
+- [v1.0.9](./docs/changelog/CHANGELOG-1.0.9.zh-CN.md)
 
 ## 版本
 

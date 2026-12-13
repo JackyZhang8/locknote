@@ -80,16 +80,16 @@ go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
 ```bash
 cd frontend && npm install && cd ..
-wails dev
+(cd cmd/locknote && wails dev)
 ```
 
 ### 构建
 
 ```bash
-wails build
+(cd cmd/locknote && wails build)
 ```
 
-如需多平台构建/带参数构建，可参考项目根目录的 `build.md` 与 `build.sh`。
+如需多平台构建/带参数构建，可参考项目根目录的 `build.sh`。
 
 ## 版本
 

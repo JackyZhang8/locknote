@@ -32,7 +32,7 @@ func TestDisplayHasVPrefix(t *testing.T) {
 func TestVersionMatchesBuildMetadata(t *testing.T) {
 	root := filepath.Join("..", "..")
 
-	wailsConfig := readJSONFile(t, filepath.Join(root, "wails.json"))
+	wailsConfig := readJSONFile(t, filepath.Join(root, "cmd", "locknote", "wails.json"))
 	info, ok := wailsConfig["info"].(map[string]any)
 	if !ok {
 		t.Fatal("wails.json missing info section")

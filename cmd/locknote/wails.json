@@ -15,5 +15,10 @@
     "productName": "LockNote.app",
     "productVersion": "1.1.2",
     "copyright": "Copyright (c) 2026 LockNote.app"
-  }
+  },
+  "frontend:dir": "../../frontend",
+  "wailsjsdir": "../../frontend",
+  "build:dir": "../../build",
+  "assetdir": "../../frontend/dist",
+  "reloaddirs": "../../internal"
 }
