@@ -77,6 +77,27 @@ export namespace database {
 
 }
 
+export namespace main {
+	
+	export class Diagnostic {
+	    action: string;
+	    ok: boolean;
+	    at: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Diagnostic(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.action = source["action"];
+	        this.ok = source["ok"];
+	        this.at = source["at"];
+	    }
+	}
+
+}
+
 export namespace notebooks {
 	
 	export class Notebook {
@@ -108,6 +129,30 @@ export namespace notebooks {
 
 export namespace notes {
 	
+	export class HealthReport {
+	    databaseOK: boolean;
+	    notes: number;
+	    history: number;
+	    images: number;
+	    missing: number;
+	    damaged: number;
+	    brokenLinks: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new HealthReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.databaseOK = source["databaseOK"];
+	        this.notes = source["notes"];
+	        this.history = source["history"];
+	        this.images = source["images"];
+	        this.missing = source["missing"];
+	        this.damaged = source["damaged"];
+	        this.brokenLinks = source["brokenLinks"];
+	    }
+	}
 	export class Tag {
 	    id: string;
 	    name: string;
@@ -142,6 +187,7 @@ export namespace notes {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.revision = source["revision"];
 	        this.id = source["id"];
 	        this.title = source["title"];
 	        this.content = source["content"];
@@ -150,7 +196,6 @@ export namespace notes {
 	        this.pinned = source["pinned"];
 	        this.deletedAt = source["deletedAt"];
 	        this.notebookId = source["notebookId"];
-	        this.revision = source["revision"];
 	        this.tags = this.convertValues(source["tags"], Tag);
 	    }
 	

@@ -10,6 +10,10 @@ export function AttachAttachmentToNote(arg1, arg2) {
   return window['go']['main']['App']['AttachAttachmentToNote'](arg1, arg2);
 }
 
+export function AutomaticBackupEnabled() {
+  return window['go']['main']['App']['AutomaticBackupEnabled']();
+}
+
 export function BatchAddTagToNotes(arg1, arg2) {
   return window['go']['main']['App']['BatchAddTagToNotes'](arg1, arg2);
 }
@@ -18,8 +22,16 @@ export function BatchDeleteNotes(arg1) {
   return window['go']['main']['App']['BatchDeleteNotes'](arg1);
 }
 
+export function CancelSearch(arg1) {
+  return window['go']['main']['App']['CancelSearch'](arg1);
+}
+
 export function ChangePassword(arg1, arg2, arg3) {
   return window['go']['main']['App']['ChangePassword'](arg1, arg2, arg3);
+}
+
+export function CheckHealth() {
+  return window['go']['main']['App']['CheckHealth']();
 }
 
 export function ConfirmAutoLock(arg1) {
@@ -28,24 +40,6 @@ export function ConfirmAutoLock(arg1) {
 
 export function ConfirmClose() {
   return window['go']['main']['App']['ConfirmClose']();
-}
-
-export function UnusedImages() {
-  return window['go']['main']['App']['UnusedImages']();
-}
-
-export function AutomaticBackupEnabled() { return window.go.main.App.AutomaticBackupEnabled(); }
-export function SetAutomaticBackup(enabled) { return window.go.main.App.SetAutomaticBackup(enabled); }
-export function RunAutomaticBackup() { return window.go.main.App.RunAutomaticBackup(); }
-
-export function Diagnostics(clearLog) { return window.go.main.App.Diagnostics(clearLog); }
-
-export function OrphanThumbnails(remove) { return window.go.main.App.OrphanThumbnails(remove); }
-
-export function MaintainDatabase(compact) { return window.go.main.App.MaintainDatabase(compact); }
-
-export function CheckHealth() {
-  return window['go']['main']['App']['CheckHealth']();
 }
 
 export function CreateBackup() {
@@ -112,6 +106,10 @@ export function DetachAttachmentFromNote(arg1, arg2) {
   return window['go']['main']['App']['DetachAttachmentFromNote'](arg1, arg2);
 }
 
+export function Diagnostics(arg1) {
+  return window['go']['main']['App']['Diagnostics'](arg1);
+}
+
 export function ExportDiagramSVG(arg1) {
   return window['go']['main']['App']['ExportDiagramSVG'](arg1);
 }
@@ -134,18 +132,6 @@ export function GetAttachmentThumbnailDataURL(arg1) {
 
 export function GetDataDir() {
   return window['go']['main']['App']['GetDataDir']();
-}
-
-export function SaveDraft(arg1, arg2, arg3) {
-  return window['go']['main']['App']['SaveDraft'](arg1, arg2, arg3);
-}
-
-export function ListDraftIDs() {
-  return window['go']['main']['App']['ListDraftIDs']();
-}
-
-export function RecoverDraft(arg1) {
-  return window['go']['main']['App']['RecoverDraft'](arg1);
 }
 
 export function GetNote(arg1) {
@@ -216,6 +202,10 @@ export function ListDeletedNotes() {
   return window['go']['main']['App']['ListDeletedNotes']();
 }
 
+export function ListDraftIDs() {
+  return window['go']['main']['App']['ListDraftIDs']();
+}
+
 export function ListNotebooks() {
   return window['go']['main']['App']['ListNotebooks']();
 }
@@ -248,8 +238,20 @@ export function Lock() {
   return window['go']['main']['App']['Lock']();
 }
 
+export function MaintainDatabase(arg1) {
+  return window['go']['main']['App']['MaintainDatabase'](arg1);
+}
+
 export function MigrateOldNotes() {
   return window['go']['main']['App']['MigrateOldNotes']();
+}
+
+export function OrphanThumbnails(arg1) {
+  return window['go']['main']['App']['OrphanThumbnails'](arg1);
+}
+
+export function RecoverDraft(arg1) {
+  return window['go']['main']['App']['RecoverDraft'](arg1);
 }
 
 export function RemoveTagFromNote(arg1, arg2) {
@@ -284,16 +286,28 @@ export function RestoreNoteFromHistory(arg1, arg2) {
   return window['go']['main']['App']['RestoreNoteFromHistory'](arg1, arg2);
 }
 
-export function CancelSearch(id) {
-  return window['go']['main']['App']['CancelSearch'](id);
+export function RunAutomaticBackup() {
+  return window['go']['main']['App']['RunAutomaticBackup']();
 }
 
-export function SearchNotes(query, id) {
-  return window['go']['main']['App']['SearchNotes'](query, id);
+export function SaveConflictCopy(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveConflictCopy'](arg1, arg2, arg3);
+}
+
+export function SaveDraft(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveDraft'](arg1, arg2, arg3);
+}
+
+export function SearchNotes(arg1, arg2) {
+  return window['go']['main']['App']['SearchNotes'](arg1, arg2);
 }
 
 export function SetAttachmentFavorite(arg1, arg2) {
   return window['go']['main']['App']['SetAttachmentFavorite'](arg1, arg2);
+}
+
+export function SetAutomaticBackup(arg1) {
+  return window['go']['main']['App']['SetAutomaticBackup'](arg1);
 }
 
 export function SetNoteNotebook(arg1, arg2) {
@@ -336,16 +350,16 @@ export function Unlock(arg1) {
   return window['go']['main']['App']['Unlock'](arg1);
 }
 
+export function UnusedImages() {
+  return window['go']['main']['App']['UnusedImages']();
+}
+
 export function UpdateActivity() {
   return window['go']['main']['App']['UpdateActivity']();
 }
 
-export function SaveConflictCopy(id, title, content) {
-  return window.go.main.App.SaveConflictCopy(id, title, content);
-}
-
-export function UpdateNote(id, title, content, revision) {
-  return window.go.main.App.UpdateNote(id, title, content, revision);
+export function UpdateNote(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['UpdateNote'](arg1, arg2, arg3, arg4);
 }
 
 export function UpdateNotebook(arg1, arg2, arg3) {
