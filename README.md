@@ -236,12 +236,13 @@ LockNote 使用加密密钥保护笔记正文、标题和预览、历史版本�
 
 ## 更新日志
 
+- [v1.1.2](./CHANGELOG-1.1.2.zh-CN.md)
 - [v1.1.0](./CHANGELOG-1.1.0.zh-CN.md)
 - [v1.0.9](./CHANGELOG-1.0.9.zh-CN.md)
 
 ## 版本
 
-v1.1.1
+v1.1.2
 
 ## 许可证
 

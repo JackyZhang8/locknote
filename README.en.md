@@ -238,12 +238,13 @@ Backups contain only notes, history, and attachments; they do not contain tags, 
 
 ## Changelog
 
+- [v1.1.2](./CHANGELOG-1.1.2.md)
 - [v1.1.0](./CHANGELOG-1.1.0.md)
 - [v1.0.9](./CHANGELOG-1.0.9.md)
 
 ## Version
 
-v1.1.1
+v1.1.2
 
 ## License
 
