@@ -27,6 +27,7 @@ export function NoteList() {
     selectedTagId,
     setSelectedTagId,
     selectedNotebookId,
+    activeNotebookId,
     setSelectedNotebookId,
     tags,
     notebooks,
@@ -655,6 +656,9 @@ export function NoteList() {
   };
 
   const showNotebooksInList = currentView === 'notes' && !selectedTagId && !selectedNotebookId;
+  const createNotebookId = currentView === 'notes' ? selectedNotebookId ?? activeNotebookId : null;
+  const createNotebook = notebooks.find(nb => nb.id === createNotebookId);
+  const createNoteLabel = createNotebook ? `${t.noteList.newNote} · ${createNotebook.name}` : t.noteList.newNote;
 
   useEffect(() => {
     if (!newNoteFocusId) return;
@@ -807,13 +811,14 @@ export function NoteList() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="font-semibold text-gray-800 truncate">{getTitle()}</h2>
-            {(selectedTagId || selectedNotebookId) && (
+            {(selectedTagId || selectedNotebookId || (showNotebooksInList && activeNotebookId)) && (
               <button
                 onClick={() => {
                   setSelectedTagId(null);
                   setSelectedNotebookId(null);
                 }}
                 className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+                aria-label={t.noteList.clearFilter}
                 title={t.noteList.clearFilter}
               >
                 <X className="w-4 h-4" />
@@ -825,9 +830,9 @@ export function NoteList() {
             <button
               onClick={handleCreateNote}
               disabled={creatingNote}
-              aria-label={t.noteList.newNote}
+              aria-label={createNoteLabel}
               aria-keyshortcuts="Meta+N Control+N"
-              title={`${t.noteList.newNote} (${newNoteShortcut})`}
+              title={`${createNoteLabel} (${newNoteShortcut})`}
               className="flex h-9 w-10 items-center justify-center rounded-l-lg bg-primary-700 text-white transition-colors hover:bg-primary-800 focus-visible:outline-offset-2 disabled:opacity-50"
             >
               <Plus aria-hidden="true" className="w-5 h-5" />
@@ -977,18 +982,11 @@ export function NoteList() {
                   className={isNotebookDragOver ? 'ring-2 ring-primary-300 ring-inset bg-primary-50/40' : ''}
                 >
                   <div
-                    className={`flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-gray-50 border-b border-gray-100 ${
-                      isNotebookDragOver ? 'bg-primary-50' : ''
+                    className={`flex items-center justify-between px-4 py-3 border-b border-gray-100 ${
+                      isNotebookDragOver ? 'bg-primary-50' : activeNotebookId === nb.id ? 'bg-primary-100' : 'hover:bg-gray-50'
                     }`}
-                    onClick={() => toggleNotebookExpand(nb.id)}
                   >
                     <div className="flex items-center gap-2 flex-1 min-w-0">
-                      <ChevronRight className={`w-4 h-4 text-gray-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
-                      {isExpanded ? (
-                        <FolderOpen className="w-5 h-5 text-primary-400 flex-shrink-0" />
-                      ) : (
-                        <Folder className="w-5 h-5 text-primary-400 flex-shrink-0" />
-                      )}
                       {editingNotebookId === nb.id ? (
                         <input
                           type="text"
@@ -1001,12 +999,24 @@ export function NoteList() {
                           autoFocus
                         />
                       ) : (
-                        <>
-                          {nb.pinned && <Pin className="w-3 h-3 text-accent flex-shrink-0" />}
-                          <span className="font-medium text-gray-700 truncate">{nb.name}</span>
-                        </>
+                        <button
+                          type="button"
+                          onClick={() => toggleNotebookExpand(nb.id)}
+                          aria-pressed={activeNotebookId === nb.id}
+                          aria-expanded={isExpanded}
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded text-left focus-visible:outline-offset-2"
+                        >
+                          <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+                          {isExpanded ? (
+                            <FolderOpen aria-hidden="true" className="h-5 w-5 shrink-0 text-primary-400" />
+                          ) : (
+                            <Folder aria-hidden="true" className="h-5 w-5 shrink-0 text-primary-400" />
+                          )}
+                          {nb.pinned && <Pin aria-hidden="true" className="h-3 w-3 shrink-0 text-accent" />}
+                          <span className="truncate font-medium text-gray-700">{nb.name}</span>
+                          <span className="text-xs text-gray-400">({notebookNotes.length})</span>
+                        </button>
                       )}
-                      <span className="text-xs text-gray-400">({notebookNotes.length})</span>
                     </div>
                     <div className="relative" ref={(el) => { menuContainerRefs.current[`nb-${nb.id}`] = el; }}>
                       <button

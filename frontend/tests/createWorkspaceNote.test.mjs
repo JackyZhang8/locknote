@@ -51,6 +51,27 @@ test('workspace creation serializes requests, respects notebook selection and ha
     assert.equal(state().creatingNote, false);
     assert.equal(state().selectedNoteId, '3');
     assert.equal(alerts.length, 2);
+
+    const filed = [];
+    api.CreateNote = async (title, content) => ({ id: String(++calls), title, content, pinned: false });
+    api.SetNoteNotebook = async (id, notebookId) => { filed.push([id, notebookId]); };
+    state().setNotebooks([{ id: 'work' }, { id: 'personal' }]);
+    state().toggleNotebookExpand('work');
+    await createWorkspaceNote();
+    assert.deepEqual(filed, [['4', 'work']]);
+    assert.equal(state().selectedNotebookId, null, 'the notebook tree stays visible');
+    state().toggleNotebookExpand('personal');
+    assert.equal(state().expandedNotebooks.has('work'), true);
+    await createWorkspaceNote();
+    assert.deepEqual(filed, [['4', 'work'], ['5', 'personal']]);
+    state().toggleNotebookExpand('personal');
+    await createWorkspaceNote();
+    assert.equal(state().activeNotebookId, null);
+    assert.equal(state().selectedNote.notebookId, undefined, 'an expanded but inactive notebook is not used');
+    state().toggleNotebookExpand('work');
+    state().setNotebooks([{ id: 'personal' }]);
+    await createWorkspaceNote();
+    assert.equal(filed.length, 2, 'a removed notebook is not used');
   } finally {
     await server.close();
     delete globalThis.window;

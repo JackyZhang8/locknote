@@ -9,7 +9,7 @@ export async function createWorkspaceNote(explicitNotebookId?: string) {
   const start = useStore.getState();
   if (!start.isUnlocked || start.creatingNote) return;
   const filter = start.currentView === 'notes' ? start.selectedNotebookId : null;
-  const notebookId = explicitNotebookId ?? filter;
+  const notebookId = explicitNotebookId ?? filter ?? (start.currentView === 'notes' ? start.activeNotebookId : null);
   const { t } = useI18n.getState();
   useStore.setState({ creatingNote: true });
   try {

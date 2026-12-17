@@ -19,6 +19,7 @@ interface AppState {
   selectedNoteIds: string[];
   selectedNote: notes.Note | null;
   selectedNotebookId: string | null;
+  activeNotebookId: string | null;
   selectedTodoId: string | null;
   editorMode: EditorMode;
   searchQuery: string;
@@ -84,6 +85,7 @@ const initialState = {
   selectedNoteIds: [] as string[],
   selectedNote: null as notes.Note | null,
   selectedNotebookId: null as string | null,
+  activeNotebookId: null as string | null,
   selectedTodoId: null as string | null,
   editorMode: 'edit' as EditorMode,
   searchQuery: '',
@@ -111,7 +113,10 @@ export const useStore = create<AppState>((set, get) => ({
   setDeletedNotes: (notes) => set({ deletedNotes: notes }),
   setUndecryptableNotes: (count) => set({ undecryptableNotes: count }),
   setTags: (tags) => set({ tags }),
-  setNotebooks: (notebooks) => set({ notebooks }),
+  setNotebooks: (notebooks) => set(state => ({
+    notebooks,
+    activeNotebookId: notebooks.some(nb => nb.id === state.activeNotebookId) ? state.activeNotebookId : null,
+  })),
   setSelectedNoteId: (id) => set({ selectedNoteId: id, newNoteFocusId: null }),
   setSelectedNoteIds: (ids) => set({ selectedNoteIds: ids }),
   toggleNoteSelection: (id) => {
@@ -134,14 +139,14 @@ export const useStore = create<AppState>((set, get) => ({
   },
   clearNoteSelection: () => set({ selectedNoteIds: [], isMultiSelectMode: false }),
   setSelectedNote: (note) => set({ selectedNote: note }),
-  setSelectedNotebookId: (id) => set({ selectedNotebookId: id, selectedTagId: null }),
+  setSelectedNotebookId: (id) => set({ selectedNotebookId: id, selectedTagId: null, activeNotebookId: null }),
   setSelectedTodoId: (id) => set({ selectedTodoId: id }),
   setEditorMode: (mode) => set({ editorMode: mode }),
   setSearchQuery: (query) => set({ searchQuery: query }),
   setSearchResults: (results) => set({ searchResults: results }),
   setIsSearching: (searching) => set({ isSearching: searching }),
   setSearchProgress: (progress) => set({ searchProgress: progress }),
-  setSelectedTagId: (id) => set({ selectedTagId: id, selectedNotebookId: null }),
+  setSelectedTagId: (id) => set({ selectedTagId: id, selectedNotebookId: null, activeNotebookId: null }),
   setSettings: (settings) => set({ settings }),
   setVersion: (version) => set({ version }),
   setDataDir: (dir) => set({ dataDir: dir }),
@@ -157,16 +162,16 @@ export const useStore = create<AppState>((set, get) => ({
   collapseNotebook: (id) => set((state) => {
     const next = new Set(state.expandedNotebooks);
     next.delete(id);
-    return { expandedNotebooks: next };
+    return { expandedNotebooks: next, activeNotebookId: state.activeNotebookId === id ? null : state.activeNotebookId };
   }),
   toggleNotebookExpand: (id) => set((state) => {
     const next = new Set(state.expandedNotebooks);
-    if (next.has(id)) {
+    if (state.activeNotebookId === id && next.has(id)) {
       next.delete(id);
-    } else {
-      next.add(id);
+      return { expandedNotebooks: next, activeNotebookId: null };
     }
-    return { expandedNotebooks: next };
+    next.add(id);
+    return { expandedNotebooks: next, activeNotebookId: id };
   }),
   reset: () => set(initialState),
 }));
