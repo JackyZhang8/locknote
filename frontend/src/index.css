@@ -114,6 +114,16 @@
   --background: 255 246 239;
 }
 
+@layer components {
+  .flow-primary {
+    @apply rounded-lg bg-primary-700 px-5 py-3 font-semibold text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .flow-primary:focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-primary-700;
+  }
+}
+
 * {
   box-sizing: border-box;
 }

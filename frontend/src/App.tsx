@@ -12,6 +12,7 @@ import { EventsEmit, EventsOn } from '../wailsjs/runtime/runtime';
 import { flushEditor, runAfterEditorSave } from './editorFlush';
 import { formatMessage, useI18n } from './i18n';
 import { translateAppError } from './appError';
+import { getAppShortcut, shortcuts } from './shortcuts';
 
 const loadMainLayout = () => import('./components/MainLayout');
 const MainLayout = lazy(() => loadMainLayout().then((m) => ({ default: m.MainLayout })));
@@ -205,20 +206,15 @@ function AppRoot() {
       const isTypingTarget =
         tagName === 'input' || tagName === 'textarea' || (target?.isContentEditable ?? false);
 
-      if (!isUnlocked || isTypingTarget) {
+      if (!isUnlocked) return;
+      const key = getAppShortcut(e);
+      if (key === shortcuts.palette) {
+        e.preventDefault();
+        useStore.getState().setCommandPaletteOpen(true);
         return;
       }
-
-      if (e.metaKey || e.ctrlKey) {
-        const key = e.key.toLowerCase();
-
-        if (key === 'k') {
-          e.preventDefault();
-          useStore.getState().setCurrentView('search');
-          return;
-        }
-
-        if (key === 'l') {
+      if (key && !isTypingTarget && !useStore.getState().isCommandPaletteOpen) {
+        if (key === shortcuts.lock) {
           e.preventDefault();
           void (async () => {
             try {
@@ -233,9 +229,9 @@ function AppRoot() {
           return;
         }
 
-        if (key === 'n') {
+        if (key === shortcuts.newNote) {
           e.preventDefault();
-          App.CreateNote('新笔记', '')
+          App.CreateNote(t.noteList.newNote, '')
             .then(async (note) => {
               const updatedNotes = await App.ListNotes();
               useStore.getState().setNotes(updatedNotes || []);
@@ -252,7 +248,7 @@ function AppRoot() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isUnlocked, t.common.error]);
+  }, [isUnlocked, t.common.error, t.noteList.newNote]);
 
   useEffect(() => {
     const offLocked = EventsOn('app:locked', () => useStore.getState().setUnlocked(false));

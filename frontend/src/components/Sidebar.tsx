@@ -66,6 +66,7 @@ export function Sidebar() {
                   ? 'bg-primary-100 text-accent'
                   : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700'
               }`}
+              aria-current={currentView === item.id ? 'page' : undefined}
               title={item.label}
             >
               {item.icon}

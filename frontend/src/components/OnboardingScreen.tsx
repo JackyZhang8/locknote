@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, FileText, Image, ListTodo, ShieldCheck } from 'lucide-react';
 import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
 import { useI18n } from '../i18n';
@@ -17,12 +17,23 @@ const onboardingSlides = [
   { icon: Image, titleKey: 'imagesTitle', descKey: 'imagesDesc' },
 ] as const;
 
+const focusStyle = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700';
+const arrowStyle = `flex h-10 w-full items-center justify-center rounded-full border border-gray-300 text-gray-700 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-800 ${focusStyle}`;
+const footerLinkStyle = `rounded-sm text-gray-600 hover:text-primary-800 hover:underline ${focusStyle}`;
+
 export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
   const { version } = useStore();
   const { t } = useI18n();
   const [activeIndex, setActiveIndex] = useState(0);
+  const panelRef = useRef<HTMLElement>(null);
+  const titleId = useId();
+  const slideId = useId();
   const activeSlide = onboardingSlides[activeIndex];
   const ActiveIcon = activeSlide.icon;
+
+  useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const goPrevious = () => {
     setActiveIndex((current) => (current === 0 ? onboardingSlides.length - 1 : current - 1));
@@ -30,6 +41,33 @@ export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
 
   const goNext = () => {
     setActiveIndex((current) => (current === onboardingSlides.length - 1 ? 0 : current + 1));
+  };
+
+  const handleSlideKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (
+      event.defaultPrevented || event.nativeEvent.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+    ) {
+      return;
+    }
+
+    switch (event.key) {
+      case 'ArrowLeft':
+        goPrevious();
+        break;
+      case 'ArrowRight':
+        goNext();
+        break;
+      case 'Home':
+        setActiveIndex(0);
+        break;
+      case 'End':
+        setActiveIndex(onboardingSlides.length - 1);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
   };
 
   return (
@@ -50,39 +88,58 @@ export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
 
         <main className="flex flex-auto shrink-0 items-center justify-center py-5 sm:py-7">
           <div className="w-full max-w-3xl">
-            <div className="rounded-lg border border-primary-100 bg-white p-3 shadow-sm sm:p-6">
+            <section
+              ref={panelRef}
+              tabIndex={-1}
+              onKeyDown={handleSlideKeyDown}
+              aria-label={t.auth.welcome}
+              className={`rounded-lg border border-primary-100 bg-white p-3 shadow-sm sm:p-6 ${focusStyle}`}
+            >
               <div className="grid w-full grid-cols-[32px_minmax(0,1fr)_32px] items-center gap-2 sm:grid-cols-[40px_minmax(0,1fr)_40px] sm:gap-4">
                 <button
                   type="button"
                   onClick={goPrevious}
-                  className="flex h-10 w-full items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+                  className={arrowStyle}
                   aria-label={t.common.previous}
+                  aria-controls={slideId}
                 >
-                  <ChevronLeft className="h-5 w-5" />
+                  <ChevronLeft aria-hidden="true" className="h-5 w-5" />
                 </button>
 
-                <section className="grid min-w-0 gap-6 sm:grid-cols-[minmax(160px,220px)_minmax(0,1fr)] sm:items-center">
-                  <div className="flex h-24 items-center justify-center rounded-lg bg-primary-50 text-accent sm:aspect-square sm:h-auto sm:min-h-[160px]">
+                <section
+                  aria-labelledby={titleId}
+                  className="grid min-w-0 gap-4 sm:grid-cols-[minmax(160px,220px)_minmax(0,1fr)] sm:items-center sm:gap-6"
+                >
+                  <div aria-hidden="true" className="flex h-24 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:aspect-square sm:h-auto sm:min-h-[160px]">
                     <ActiveIcon className="h-12 w-12 sm:h-20 sm:w-20" />
                   </div>
                   <div className="text-left">
-                    <h2 className="text-2xl font-semibold text-gray-900">
-                      {t.onboarding[activeSlide.titleKey]}
-                    </h2>
-                    <p className="mt-4 max-w-md text-sm leading-6 text-gray-500">
-                      {t.onboarding[activeSlide.descKey]}
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-2 sm:mt-7">
+                    <div id={slideId} aria-live="polite" aria-atomic="true">
+                      <h2 id={titleId} className="text-xl font-semibold text-gray-900 sm:text-2xl">
+                        {t.onboarding[activeSlide.titleKey]}
+                      </h2>
+                      <p className="mt-3 max-w-md text-sm leading-6 text-gray-600">
+                        {t.onboarding[activeSlide.descKey]}
+                      </p>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-1 sm:mt-6">
                       {onboardingSlides.map((slide, index) => (
                         <button
                           key={slide.titleKey}
                           type="button"
                           onClick={() => setActiveIndex(index)}
-                          className={`h-2.5 rounded-full transition-all ${
-                            index === activeIndex ? 'w-7 bg-accent' : 'w-2.5 bg-gray-200 hover:bg-gray-300'
-                          }`}
-                          aria-label={`${index + 1}`}
-                        />
+                          className={`group flex h-7 w-7 items-center justify-center rounded-full hover:bg-primary-50 ${focusStyle}`}
+                          aria-label={t.onboarding[slide.titleKey]}
+                          aria-current={index === activeIndex ? 'page' : undefined}
+                          aria-controls={slideId}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-2.5 rounded-full motion-safe:transition-[width,background-color] ${
+                              index === activeIndex ? 'w-5 bg-primary-700' : 'w-2.5 bg-gray-500 group-hover:bg-primary-600'
+                            }`}
+                          />
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -91,21 +148,22 @@ export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
                 <button
                   type="button"
                   onClick={goNext}
-                  className="flex h-10 w-full items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+                  className={arrowStyle}
                   aria-label={t.common.next}
+                  aria-controls={slideId}
                 >
-                  <ChevronRight className="h-5 w-5" />
+                  <ChevronRight aria-hidden="true" className="h-5 w-5" />
                 </button>
               </div>
-            </div>
+            </section>
 
             <div className="mt-5 flex justify-end sm:mt-11">
               <button
                 type="button"
                 onClick={onStart}
-                className="inline-flex min-w-[160px] items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-white hover:bg-primary-600"
+                className="flow-primary inline-flex min-w-[160px] items-center justify-center gap-2 text-sm"
               >
-                <FileText className="h-5 w-5" />
+                <FileText aria-hidden="true" className="h-5 w-5" />
                 {t.onboarding.start}
               </button>
             </div>
@@ -117,28 +175,28 @@ export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
             <button
               type="button"
               onClick={() => BrowserOpenURL('https://locknote.app')}
-              className="text-gray-500 hover:text-accent hover:underline"
+              className={footerLinkStyle}
             >
               {t.settings.website}
             </button>
             <button
               type="button"
               onClick={() => BrowserOpenURL('https://locknote.app/privacy')}
-              className="text-gray-500 hover:text-accent hover:underline"
+              className={footerLinkStyle}
             >
               {t.settings.privacy}
             </button>
             <button
               type="button"
               onClick={() => BrowserOpenURL('https://locknote.app/terms')}
-              className="text-gray-500 hover:text-accent hover:underline"
+              className={footerLinkStyle}
             >
               {t.settings.terms}
             </button>
             <button
               type="button"
               onClick={() => BrowserOpenURL('https://locknote.app/disclaimer')}
-              className="text-gray-500 hover:text-accent hover:underline"
+              className={footerLinkStyle}
             >
               {t.settings.disclaimer}
             </button>

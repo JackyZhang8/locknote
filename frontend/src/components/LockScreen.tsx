@@ -126,11 +126,15 @@ export function LockScreen() {
                   readOnly={loading}
                   className="w-full pl-4 pr-11 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
                   placeholder={t.auth.passwordPlaceholder}
+                  aria-label={t.auth.password}
+                  autoComplete="current-password"
                   autoFocus
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={t.auth.password}
+                  aria-pressed={showPassword}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -154,7 +158,7 @@ export function LockScreen() {
             <button
               onClick={handleUnlock}
               disabled={loading || !password}
-              className="w-full py-3 bg-accent text-white rounded-lg font-medium hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flow-primary w-full"
             >
               {loading ? t.common.loading : t.auth.unlock}
             </button>
@@ -189,7 +193,7 @@ export function LockScreen() {
 
             <button
               onClick={() => setMode('reset')}
-              className="w-full py-3 bg-accent text-white rounded-lg font-medium hover:bg-primary-600 transition-colors flex items-center justify-center gap-2"
+              className="flow-primary flex w-full items-center justify-center gap-2"
             >
               <Key className="w-5 h-5" />
               {t.auth.resetWithDataKey}
@@ -261,7 +265,7 @@ export function LockScreen() {
             <button
               onClick={handleResetPassword}
               disabled={loading || [...dataKey].length < 5 || [...dataKey].length > 32 || !newPassword || !confirmPassword}
-              className="w-full py-3 bg-accent text-white rounded-lg font-medium hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flow-primary w-full"
             >
               {loading ? t.common.loading : t.auth.resetPassword}
             </button>

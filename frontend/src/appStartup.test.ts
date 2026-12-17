@@ -107,7 +107,7 @@ test('Onboarding centers the larger brand header and only frames the slide panel
   assert.equal(onboardingSource.includes('className="flex flex-col items-center justify-center gap-3 text-center"'), true);
   assert.equal(onboardingSource.includes('className="h-20 w-20 rounded-[22px]"'), true);
   assert.equal(onboardingSource.includes('className="w-full max-w-3xl"'), true);
-  assert.equal(onboardingSource.includes('className="rounded-lg border border-primary-100 bg-white p-6 shadow-sm"'), true);
+  assert.match(onboardingSource, /<section\s+ref=\{panelRef\}[\s\S]*?rounded-lg border border-primary-100 bg-white/);
   assert.equal(onboardingSource.includes('shadow-lg'), false);
   assert.equal(onboardingSource.includes('max-h-[760px] w-full max-w-2xl flex-col rounded-2xl'), false);
 });
@@ -116,7 +116,8 @@ test('Onboarding slide uses left visual right copy layout and compact right alig
   assert.equal(onboardingSource.includes('sm:grid-cols-[minmax(160px,220px)_minmax(0,1fr)]'), true);
   assert.equal(onboardingSource.includes('className="text-left"'), true);
   assert.equal(onboardingSource.includes('className="w-full max-w-3xl"'), true);
-  assert.equal(onboardingSource.includes('className="mt-11 flex justify-end"'), true);
-  assert.equal(onboardingSource.includes('className="inline-flex min-w-[160px] items-center justify-center'), true);
-  assert.equal(onboardingSource.indexOf('rounded-lg border border-primary-100 bg-white p-6 shadow-sm') < onboardingSource.indexOf('className="mt-11 flex justify-end"'), true);
+  assert.match(onboardingSource, /flex justify-end sm:mt-11/);
+  assert.match(onboardingSource, /<\/section>\s+<div[^>]*justify-end[^>]*>\s+<button[\s\S]*?onClick=\{onStart\}/);
+  assert.match(onboardingSource, /aria-current=\{index === activeIndex \? 'page' : undefined\}/);
+  assert.match(onboardingSource, /aria-live="polite"/);
 });

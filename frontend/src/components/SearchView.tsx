@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Search, X, Loader2, Folder } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { nextResultIndex } from '../resultNavigation';
+import { shortcutLabel, shortcuts } from '../shortcuts';
 import { useStore } from '../store';
 import { formatMessage, useI18n } from '../i18n';
 import { translateAppError } from '../appError';
@@ -238,7 +239,7 @@ export function SearchView() {
 
           <p className="text-sm text-gray-500 mt-3">
             {canNavigate ? `↑↓ ${t.commandPalette.navigate} · Enter ${t.commandPalette.select}`
-              : formatMessage(t.search.shortcutTip, { shortcut: 'Cmd/Ctrl+K' })}
+              : `${t.settings.shortcutPalette} · ${shortcutLabel(shortcuts.palette)}`}
           </p>
         </div>
 

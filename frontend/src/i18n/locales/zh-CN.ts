@@ -457,6 +457,7 @@ export const zhCN = {
     // 快捷键
     shortcuts: '快捷键',
     shortcutSearch: '快速搜索',
+    shortcutPalette: '打开命令面板',
     shortcutLock: '锁定',
     shortcutNewNote: '新建笔记',
 

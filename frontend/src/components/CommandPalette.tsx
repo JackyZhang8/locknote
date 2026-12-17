@@ -23,19 +23,31 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (isCommandPaletteOpen) {
       setQuery('');
       setIndex(0);
+      const previousFocus = document.activeElement;
       inputRef.current?.focus();
+      return () => {
+        if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+          previousFocus.focus({ preventScroll: true });
+        }
+      };
     }
   }, [isCommandPaletteOpen]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
         setCommandPaletteOpen(false);
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        if (document.activeElement === inputRef.current) closeRef.current?.focus();
+        else inputRef.current?.focus();
       }
     };
     if (isCommandPaletteOpen) {
@@ -100,7 +112,10 @@ export function CommandPalette() {
       onClick={() => setCommandPaletteOpen(false)}
     >
       <div
-        className="w-[560px] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.settings.shortcutPalette}
+        className="mx-4 w-full max-w-[560px] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100">
@@ -129,6 +144,7 @@ export function CommandPalette() {
             className="flex-1 text-base outline-none placeholder-gray-400"
           />
           <button
+            ref={closeRef}
             onClick={() => setCommandPaletteOpen(false)}
             aria-label={t.common.close}
             className="p-1 rounded hover:bg-gray-100 text-gray-400"

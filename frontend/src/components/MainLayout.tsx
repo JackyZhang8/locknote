@@ -24,7 +24,6 @@ export function MainLayout() {
     setSelectedNote,
     selectedNoteId,
     isCommandPaletteOpen,
-    setCommandPaletteOpen,
     isNoteListCollapsed,
     toggleNoteListCollapsed,
     undecryptableNotes,
@@ -52,17 +51,6 @@ export function MainLayout() {
 
     loadData();
   }, [setNotes, setTags, setNotebooks, setSettings, setUndecryptableNotes]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        setCommandPaletteOpen(true);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [setCommandPaletteOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +86,8 @@ export function MainLayout() {
               <button
                 onClick={toggleNoteListCollapsed}
                 className="absolute left-1/2 top-4 -translate-x-1/2 z-10 w-8 h-8 rounded-full border border-primary-200 bg-white text-primary-300 shadow-sm hover:bg-primary-50 hover:border-primary-300 hover:text-primary-500 transition-colors flex items-center justify-center"
+                aria-expanded={!isNoteListCollapsed}
+                aria-label={isNoteListCollapsed ? t.noteList.expandLeftList : t.noteList.collapseLeftList}
                 title={isNoteListCollapsed ? t.noteList.expandLeftList : t.noteList.collapseLeftList}
               >
                 <span

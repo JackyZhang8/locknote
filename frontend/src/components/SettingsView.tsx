@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { formatMessage, useI18n, type Language } from '../i18n';
 import { translateAppError } from '../appError';
 import { themeOptions, useTheme } from '../theme';
+import { shortcutLabel, shortcuts } from '../shortcuts';
 import { BackupView } from './BackupView';
 import { TrashView } from './TrashView';
 import * as App from '../../wailsjs/go/main/App';
@@ -345,16 +346,16 @@ export function SettingsView() {
                 </div>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-gray-600">{t.settings.shortcutSearch}</span>
-                    <kbd className="px-2 py-1 bg-gray-100 rounded text-xs font-mono">Cmd/Ctrl + K</kbd>
+                    <span className="text-gray-600">{t.settings.shortcutPalette}</span>
+                    <kbd className="px-2 py-1 bg-gray-100 rounded text-xs font-mono">{shortcutLabel(shortcuts.palette)}</kbd>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">{t.settings.shortcutLock}</span>
-                    <kbd className="px-2 py-1 bg-gray-100 rounded text-xs font-mono">Cmd/Ctrl + L</kbd>
+                    <kbd className="px-2 py-1 bg-gray-100 rounded text-xs font-mono">{shortcutLabel(shortcuts.lock)}</kbd>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">{t.settings.shortcutNewNote}</span>
-                    <kbd className="px-2 py-1 bg-gray-100 rounded text-xs font-mono">Cmd/Ctrl + N</kbd>
+                    <kbd className="px-2 py-1 bg-gray-100 rounded text-xs font-mono">{shortcutLabel(shortcuts.newNote)}</kbd>
                   </div>
                 </div>
               </div>

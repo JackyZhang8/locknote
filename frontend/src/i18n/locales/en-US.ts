@@ -459,6 +459,7 @@ export const enUS: Translations = {
     // Shortcuts
     shortcuts: 'Shortcuts',
     shortcutSearch: 'Quick search',
+    shortcutPalette: 'Open command palette',
     shortcutLock: 'Lock',
     shortcutNewNote: 'New note',
 

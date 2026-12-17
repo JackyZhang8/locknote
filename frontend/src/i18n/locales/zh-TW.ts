@@ -459,6 +459,7 @@ export const zhTW: Translations = {
     // 快捷鍵
     shortcuts: '快捷鍵',
     shortcutSearch: '快速搜尋',
+    shortcutPalette: '開啟命令面板',
     shortcutLock: '鎖定',
     shortcutNewNote: '新增筆記',
 
