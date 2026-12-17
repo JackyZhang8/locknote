@@ -33,8 +33,8 @@ export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
   };
 
   return (
-    <div className="h-screen overflow-hidden bg-background px-6 py-8">
-      <div className="mx-auto flex h-full w-full max-w-4xl flex-col">
+    <div className="h-screen overflow-y-auto bg-background px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col">
         <header className="flex flex-col items-center justify-center gap-3 text-center">
           <img
             src={appIcon}
@@ -48,22 +48,22 @@ export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
           </div>
         </header>
 
-        <main className="flex min-h-0 flex-1 items-center justify-center py-7">
+        <main className="flex flex-auto shrink-0 items-center justify-center py-5 sm:py-7">
           <div className="w-full max-w-3xl">
-            <div className="rounded-lg border border-primary-100 bg-white p-6 shadow-sm">
-              <div className="grid w-full grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-4">
+            <div className="rounded-lg border border-primary-100 bg-white p-3 shadow-sm sm:p-6">
+              <div className="grid w-full grid-cols-[32px_minmax(0,1fr)_32px] items-center gap-2 sm:grid-cols-[40px_minmax(0,1fr)_40px] sm:gap-4">
                 <button
                   type="button"
                   onClick={goPrevious}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+                  className="flex h-10 w-full items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
                   aria-label={t.common.previous}
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
 
                 <section className="grid min-w-0 gap-6 sm:grid-cols-[minmax(160px,220px)_minmax(0,1fr)] sm:items-center">
-                  <div className="flex aspect-square min-h-[160px] items-center justify-center rounded-lg bg-primary-50 text-accent">
-                    <ActiveIcon className="h-20 w-20" />
+                  <div className="flex h-24 items-center justify-center rounded-lg bg-primary-50 text-accent sm:aspect-square sm:h-auto sm:min-h-[160px]">
+                    <ActiveIcon className="h-12 w-12 sm:h-20 sm:w-20" />
                   </div>
                   <div className="text-left">
                     <h2 className="text-2xl font-semibold text-gray-900">
@@ -72,7 +72,7 @@ export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
                     <p className="mt-4 max-w-md text-sm leading-6 text-gray-500">
                       {t.onboarding[activeSlide.descKey]}
                     </p>
-                    <div className="mt-7 flex gap-2">
+                    <div className="mt-4 flex flex-wrap gap-2 sm:mt-7">
                       {onboardingSlides.map((slide, index) => (
                         <button
                           key={slide.titleKey}
@@ -91,7 +91,7 @@ export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
                 <button
                   type="button"
                   onClick={goNext}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+                  className="flex h-10 w-full items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
                   aria-label={t.common.next}
                 >
                   <ChevronRight className="h-5 w-5" />
@@ -99,7 +99,7 @@ export function OnboardingScreen({ onStart }: OnboardingScreenProps) {
               </div>
             </div>
 
-            <div className="mt-11 flex justify-end">
+            <div className="mt-5 flex justify-end sm:mt-11">
               <button
                 type="button"
                 onClick={onStart}

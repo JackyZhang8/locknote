@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, X, Loader2, Folder } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { nextResultIndex } from '../resultNavigation';
 import { useStore } from '../store';
 import { formatMessage, useI18n } from '../i18n';
 import { translateAppError } from '../appError';
@@ -32,6 +33,7 @@ export function SearchView() {
 
   const [localQuery, setLocalQuery] = useState(searchQuery);
   const [failure, setFailure] = useState<{ error: unknown } | null>(null);
+  const [active, setActive] = useState(-1);
   const searchRef = useRef<HTMLInputElement>(null);
   const listContainerRef = useRef<HTMLDivElement>(null);
   const activeRequest = useRef('');
@@ -59,6 +61,8 @@ export function SearchView() {
 
   const handleSearch = async () => {
     if (activeRequest.current) return;
+    setActive(-1);
+    searchRef.current?.focus();
     setFailure(null);
     if (!localQuery.trim()) {
       setSearchQuery('');
@@ -132,7 +136,12 @@ export function SearchView() {
     getScrollElement: () => listContainerRef.current,
     estimateSize: () => 120,
     overscan: 5,
+    scrollPaddingEnd: 80,
   });
+
+  const canNavigate = !isSearching && localQuery === searchQuery && searchResults.length > 0;
+  const rows = virtualizer.getVirtualItems();
+  const visibleActive = canNavigate && rows.some(row => row.index === active);
 
   const getNotebookName = (notebookId: string | null | undefined) => {
     if (!notebookId) return null;
@@ -150,13 +159,34 @@ export function SearchView() {
               <input
                 ref={searchRef}
                 type="text"
+                role="combobox"
+                aria-label={t.search.placeholder}
+                aria-expanded={searchResults.length > 0}
+                aria-controls={searchResults.length ? 'search-options' : undefined}
+                aria-activedescendant={visibleActive ? `search-option-${active}` : undefined}
                 value={localQuery}
                 onChange={(e) => {
                   if (activeRequest.current) handleCancel();
                   setFailure(null);
+                  setActive(-1);
                   setLocalQuery(e.target.value);
                 }}
-                onKeyDown={(e) => !e.nativeEvent.isComposing && e.key === 'Enter' && handleSearch()}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                  if (canNavigate && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                    e.preventDefault();
+                    const next = nextResultIndex(active, searchResults.length, e.key);
+                    setActive(next);
+                    virtualizer.scrollToIndex(next, { align: 'auto' });
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (canNavigate && searchResults[active]) handleSelectNote(searchResults[active]);
+                    else void handleSearch();
+                  } else if (e.key === 'Escape') {
+                    setActive(-1);
+                    if (activeRequest.current) handleCancel();
+                  }
+                }}
                 className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
                 placeholder={t.search.placeholder}
               />
@@ -166,6 +196,8 @@ export function SearchView() {
                     handleCancel();
                     setFailure(null);
                     setSearchQuery('');
+                    setActive(-1);
+                    searchRef.current?.focus();
                     setLocalQuery('');
                     setSearchResults([]);
                   }}
@@ -205,7 +237,8 @@ export function SearchView() {
           )}
 
           <p className="text-sm text-gray-500 mt-3">
-            {formatMessage(t.search.shortcutTip, { shortcut: 'Cmd/Ctrl+K' })}
+            {canNavigate ? `↑↓ ${t.commandPalette.navigate} · Enter ${t.commandPalette.select}`
+              : formatMessage(t.search.shortcutTip, { shortcut: 'Cmd/Ctrl+K' })}
           </p>
         </div>
 
@@ -226,13 +259,14 @@ export function SearchView() {
                 {formatMessage(t.search.resultsCount, { count: searchResults.length })}
               </p>
               <div
+                id="search-options" role="listbox" aria-label={t.search.title}
                 style={{
                   height: `${virtualizer.getTotalSize()}px`,
                   width: '100%',
                   position: 'relative',
                 }}
               >
-                {virtualizer.getVirtualItems().map((virtualRow) => {
+                {rows.map((virtualRow) => {
                   const note = searchResults[virtualRow.index];
                   const notebookName = getNotebookName(note.notebookId);
                   return (
@@ -249,8 +283,15 @@ export function SearchView() {
                       }}
                     >
                       <div
+                        id={`search-option-${virtualRow.index}`}
+                        role="option"
+                        aria-posinset={virtualRow.index + 1}
+                        aria-setsize={searchResults.length}
+                        aria-selected={active === virtualRow.index}
                         onClick={() => handleSelectNote(note)}
-                        className="p-4 mb-3 border border-gray-200 rounded-xl hover:border-accent hover:bg-primary-50 cursor-pointer transition-all"
+                        className={`p-4 mb-3 border rounded-xl cursor-pointer ${active === virtualRow.index
+                          ? 'border-accent bg-primary-100 ring-1 ring-accent'
+                          : 'border-gray-200 hover:border-accent hover:bg-primary-50'}`}
                       >
                         <div className="flex items-center gap-2">
                           <h3 className="font-medium text-gray-800 flex-1">

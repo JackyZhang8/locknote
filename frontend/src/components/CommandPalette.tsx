@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, FileText, Tag, Book, X } from 'lucide-react';
+import { nextResultIndex } from '../resultNavigation';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
 
@@ -20,17 +21,20 @@ export function CommandPalette() {
 
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const [index, setIndex] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isCommandPaletteOpen) {
       setQuery('');
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setIndex(0);
+      inputRef.current?.focus();
     }
   }, [isCommandPaletteOpen]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) {
         setCommandPaletteOpen(false);
       }
     };
@@ -39,8 +43,6 @@ export function CommandPalette() {
       return () => window.removeEventListener('keydown', handleKeyDown);
     }
   }, [isCommandPaletteOpen, setCommandPaletteOpen]);
-
-  if (!isCommandPaletteOpen) return null;
 
   const lowerQuery = query.toLowerCase();
 
@@ -74,7 +76,23 @@ export function CommandPalette() {
     setCommandPaletteOpen(false);
   };
 
-  const hasResults = filteredNotes.length > 0 || filteredNotebooks.length > 0 || filteredTags.length > 0;
+  const tagStart = filteredNotebooks.length;
+  const noteStart = tagStart + filteredTags.length;
+  const count = noteStart + filteredNotes.length;
+  const active = Math.min(index, count - 1);
+  const optionProps = (i: number) => ({
+    id: `palette-option-${i}`,
+    role: 'option',
+    tabIndex: -1,
+    'aria-selected': i === active,
+    className: `w-full flex items-center gap-3 px-4 py-2 text-left ${i === active ? 'bg-primary-100 ring-1 ring-inset ring-accent' : 'hover:bg-gray-50'}`,
+  });
+
+  useEffect(() => {
+    if (active >= 0) listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [active, query]);
+
+  if (!isCommandPaletteOpen) return null;
 
   return (
     <div
@@ -91,20 +109,36 @@ export function CommandPalette() {
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            role="combobox"
+            aria-label={t.commandPalette.placeholder}
+            aria-expanded={true}
+            aria-controls="palette-options"
+            aria-activedescendant={active >= 0 ? `palette-option-${active}` : undefined}
+            onChange={(e) => { setIndex(0); setQuery(e.target.value); }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !count) return;
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                setIndex(nextResultIndex(active, count, e.key));
+              } else if (e.key === 'Enter') {
+                e.preventDefault();
+                listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.click();
+              }
+            }}
             placeholder={t.commandPalette.placeholder}
             className="flex-1 text-base outline-none placeholder-gray-400"
           />
           <button
             onClick={() => setCommandPaletteOpen(false)}
+            aria-label={t.common.close}
             className="p-1 rounded hover:bg-gray-100 text-gray-400"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="max-h-[400px] overflow-y-auto">
-          {!hasResults && query && (
+        <div ref={listRef} role="listbox" id="palette-options" aria-label={t.commandPalette.placeholder} className="max-h-[min(400px,60vh)] overflow-y-auto">
+          {count === 0 && query && (
             <div className="px-4 py-8 text-center text-gray-400">
               {t.commandPalette.noResults}
             </div>
@@ -113,11 +147,11 @@ export function CommandPalette() {
           {filteredNotebooks.length > 0 && (
             <div className="py-2">
               <div className="px-4 py-1 text-xs font-medium text-gray-400 uppercase">{t.sidebar.notebooks}</div>
-              {filteredNotebooks.map((nb) => (
+              {filteredNotebooks.map((nb, i) => (
                 <button
                   key={nb.id}
                   onClick={() => handleSelectNotebook(nb.id)}
-                  className="w-full flex items-center gap-3 px-4 py-2 hover:bg-gray-50 text-left"
+                  {...optionProps(i)}
                 >
                   <Book className="w-4 h-4 text-gray-400" />
                   <span className="mr-2">{nb.icon}</span>
@@ -130,11 +164,11 @@ export function CommandPalette() {
           {filteredTags.length > 0 && (
             <div className="py-2">
               <div className="px-4 py-1 text-xs font-medium text-gray-400 uppercase">{t.sidebar.tags}</div>
-              {filteredTags.map((tag) => (
+              {filteredTags.map((tag, i) => (
                 <button
                   key={tag.id}
                   onClick={() => handleSelectTag(tag.id)}
-                  className="w-full flex items-center gap-3 px-4 py-2 hover:bg-gray-50 text-left"
+                  {...optionProps(tagStart + i)}
                 >
                   <Tag className="w-4 h-4" style={{ color: tag.color }} />
                   <span className="text-gray-700">{tag.name}</span>
@@ -146,11 +180,11 @@ export function CommandPalette() {
           {filteredNotes.length > 0 && (
             <div className="py-2">
               <div className="px-4 py-1 text-xs font-medium text-gray-400 uppercase">{t.sidebar.notes}</div>
-              {filteredNotes.map((note) => (
+              {filteredNotes.map((note, i) => (
                 <button
                   key={note.id}
                   onClick={() => handleSelectNote(note.id)}
-                  className="w-full flex items-center gap-3 px-4 py-2 hover:bg-gray-50 text-left"
+                  {...optionProps(noteStart + i)}
                 >
                   <FileText className="w-4 h-4 text-gray-400" />
                   <div className="flex-1 min-w-0">

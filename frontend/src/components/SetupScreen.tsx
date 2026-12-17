@@ -80,11 +80,11 @@ export function SetupScreen() {
   };
 
   return (
-    <div className="h-screen flex items-center justify-center bg-background">
-      <div className="relative w-full max-w-md">
+    <div className="h-screen overflow-y-auto flex flex-col bg-background px-4 py-6">
+      <div className="my-auto self-center shrink-0 w-full max-w-md">
         {step === 'password' && (
-          <div className="absolute -top-12 right-0">
-            <div className="inline-flex items-center gap-1 p-1 rounded-full border border-gray-200 bg-white shadow-sm">
+          <div className="mb-3 flex justify-end">
+            <div className="inline-flex flex-wrap items-center justify-end gap-1 p-1 rounded-xl border border-gray-200 bg-white shadow-sm">
               <button
                 type="button"
                 onClick={() => setLanguage('zh-CN')}
@@ -122,7 +122,7 @@ export function SetupScreen() {
           </div>
         )}
 
-        <div className="w-full p-8 bg-white rounded-2xl shadow-lg border border-primary-100">
+        <div className="w-full p-5 sm:p-8 bg-white rounded-2xl shadow-lg border border-primary-100">
         <div className="flex justify-center mb-6">
           <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center">
             <Lock className="w-8 h-8 text-accent" />
@@ -212,7 +212,7 @@ export function SetupScreen() {
                   type="text"
                   value={dataKey}
                   onChange={(e) => setDataKey(e.target.value)}
-                  className="flex-1 px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent font-mono tracking-wider"
+                  className="min-w-0 flex-1 px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent font-mono tracking-wider"
                   placeholder={t.auth.dataKeyCustomPlaceholder}
                   maxLength={32}
                 />

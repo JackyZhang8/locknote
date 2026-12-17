@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Eye, EyeOff, AlertCircle, HelpCircle, Key } from 'lucide-react';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
@@ -16,6 +16,7 @@ export function LockScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const submissionPending = useRef(false);
   const [hint, setHint] = useState('');
   const [showHint, setShowHint] = useState(false);
 
@@ -25,6 +26,8 @@ export function LockScreen() {
   const [newHint, setNewHint] = useState('');
 
   const handleUnlock = async () => {
+    if (!password || submissionPending.current) return;
+    submissionPending.current = true;
     setError('');
     setLoading(true);
 
@@ -38,6 +41,7 @@ export function LockScreen() {
     } catch (err) {
       setError(`${t.auth.unlockFailed}：${translateAppError(err, t)}`);
     } finally {
+      submissionPending.current = false;
       setLoading(false);
     }
   };
@@ -54,6 +58,7 @@ export function LockScreen() {
   };
 
   const handleResetPassword = async () => {
+    if (submissionPending.current) return;
     setError('');
 
     if (newPassword.length < 6) {
@@ -66,6 +71,7 @@ export function LockScreen() {
       return;
     }
 
+    submissionPending.current = true;
     setLoading(true);
     try {
       await App.ResetPasswordWithDataKey(dataKey, newPassword, newHint);
@@ -73,19 +79,20 @@ export function LockScreen() {
     } catch (err) {
       setError(`${t.auth.resetFailed}：${translateAppError(err, t)}`);
     } finally {
+      submissionPending.current = false;
       setLoading(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && mode === 'unlock' && password) {
-      handleUnlock();
-    }
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    if (!e.repeat) void handleUnlock();
   };
 
   return (
-    <div className="h-screen flex items-center justify-center bg-background backdrop-blur-sm">
-      <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-lg border border-primary-100">
+    <div className="h-screen overflow-y-auto flex flex-col bg-background backdrop-blur-sm px-4 py-6">
+      <div className="my-auto self-center shrink-0 w-full max-w-md p-5 sm:p-8 bg-white rounded-2xl shadow-lg border border-primary-100">
         <div className="flex justify-center mb-5">
           <img
             src={appIcon}
@@ -116,7 +123,8 @@ export function LockScreen() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+                  readOnly={loading}
+                  className="w-full pl-4 pr-11 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
                   placeholder={t.auth.passwordPlaceholder}
                   autoFocus
                 />
@@ -131,7 +139,7 @@ export function LockScreen() {
             </div>
 
             {showHint && hint && (
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-700">
+              <div className="break-words bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-700">
                 <span className="font-medium">{t.auth.hint}：</span> {hint}
               </div>
             )}
@@ -151,7 +159,7 @@ export function LockScreen() {
               {loading ? t.common.loading : t.auth.unlock}
             </button>
 
-            <div className="flex justify-between text-sm">
+            <div className="flex flex-wrap justify-between gap-2 text-sm">
               <button
                 onClick={handleShowHint}
                 className="text-gray-500 hover:text-accent flex items-center gap-1"
@@ -161,6 +169,7 @@ export function LockScreen() {
               </button>
               <button
                 onClick={() => setMode('forgot')}
+                disabled={loading}
                 className="text-gray-500 hover:text-accent flex items-center gap-1"
               >
                 <Key className="w-4 h-4" />
@@ -258,6 +267,7 @@ export function LockScreen() {
             </button>
 
             <button
+              disabled={loading}
               onClick={() => setMode('unlock')}
               className="w-full py-2 text-gray-500 hover:text-gray-700 text-sm"
             >
