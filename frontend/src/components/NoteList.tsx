@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type MouseEvent, type DragEvent } from 'react';
-import { Plus, Pin, MoreVertical, Trash2, X, ChevronDown, FolderInput, Folder, FolderOpen, Book, Tag, Check, ChevronRight, Edit2 } from 'lucide-react';
+import { Plus, Pin, MoreVertical, Trash2, X, ChevronDown, FolderInput, Tag, Check, ChevronRight, Edit2 } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useStore } from '../store';
 import { createWorkspaceNote } from '../createWorkspaceNote';
 import { shortcuts } from '../shortcuts';
+import { NotebookIcon } from './NotebookIcon';
 import { formatMessage, useI18n } from '../i18n';
 import { translateAppError } from '../appError';
 import { notes } from '../../wailsjs/go/models';
@@ -693,7 +694,7 @@ export function NoteList() {
         onDragLeave={handleNoteDragLeave}
         onDrop={(e) => handleNoteDrop(e, note.id, parentNotebookId)}
         onClick={(e) => handleNoteClick(note.id, e)}
-        className={`px-4 py-2 cursor-pointer hover:bg-gray-50 transition-colors relative border-b border-gray-100 ${
+        className={`select-none px-4 py-2 cursor-pointer hover:bg-gray-50 transition-colors relative border-b border-gray-100 ${
           indented ? 'pl-10' : ''
         } ${selectedNoteId === note.id ? 'bg-primary-50 border-l-2 border-accent' : ''} ${isSelected ? 'bg-primary-100/70' : ''} ${isDragOver && dragOverPosition === 'before' ? 'border-t-2 border-t-accent' : ''} ${isDragOver && dragOverPosition === 'after' ? 'border-b-2 border-b-accent' : ''} ${isDragging ? 'opacity-50' : ''} ${menuOpen === note.id ? 'z-[200]' : ''}`}
       >
@@ -784,7 +785,7 @@ export function NoteList() {
                         onClick={(e) => { e.stopPropagation(); handleMoveToNotebook(note.id, nb.id); }}
                         className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50 flex items-center gap-2"
                       >
-                        <Folder className="w-4 h-4 text-primary-400" />
+                        <NotebookIcon />
                         {nb.name}
                       </button>
                     ))}
@@ -872,7 +873,7 @@ export function NoteList() {
                   onClick={handleCreateNotebookClick}
                   className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50 flex items-center gap-2"
                 >
-                  <Book className="w-4 h-4" />
+                  <NotebookIcon />
                   {t.noteList.newNotebook}
                 </button>
               </div>
@@ -915,7 +916,7 @@ export function NoteList() {
                         onClick={() => handleBatchMoveToNotebook(nb.id)}
                         className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50 flex items-center gap-2"
                       >
-                        <Folder className="w-4 h-4 text-primary-400" />
+                        <NotebookIcon />
                         {nb.name}
                       </button>
                     ))}
@@ -1007,11 +1008,7 @@ export function NoteList() {
                           className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded text-left focus-visible:outline-offset-2"
                         >
                           <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
-                          {isExpanded ? (
-                            <FolderOpen aria-hidden="true" className="h-5 w-5 shrink-0 text-primary-400" />
-                          ) : (
-                            <Folder aria-hidden="true" className="h-5 w-5 shrink-0 text-primary-400" />
-                          )}
+                          <NotebookIcon open={isExpanded} size="tree" />
                           {nb.pinned && <Pin aria-hidden="true" className="h-3 w-3 shrink-0 text-accent" />}
                           <span className="truncate font-medium text-gray-700">{nb.name}</span>
                           <span className="text-xs text-gray-400">({notebookNotes.length})</span>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, FileText, Tag, Book, X } from 'lucide-react';
+import { Search, FileText, Tag, X } from 'lucide-react';
+import { NotebookIcon } from './NotebookIcon';
 import { nextResultIndex } from '../resultNavigation';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
@@ -169,8 +170,7 @@ export function CommandPalette() {
                   onClick={() => handleSelectNotebook(nb.id)}
                   {...optionProps(i)}
                 >
-                  <Book className="w-4 h-4 text-gray-400" />
-                  <span className="mr-2">{nb.icon}</span>
+                  <NotebookIcon />
                   <span className="text-gray-700">{nb.name}</span>
                 </button>
               ))}
