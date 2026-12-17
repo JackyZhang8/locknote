@@ -1,6 +1,6 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { isAppError, translateAppError } from '../appError';
-import { flushEditor, getEditorDraft, stageEditorSave } from '../editorFlush';
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { isAppError } from '../appError';
+import { flushEditor, getEditorDraft, stageEditorSave, subscribeEditorSave, getSaveStatus, getSaveFailure } from '../editorFlush';
 import { useI18n } from '../i18n';
 import { useStore } from '../store';
 import type { notes } from '../../wailsjs/go/models';
@@ -20,7 +20,8 @@ export function useEditorDraft({ selectedNote, updateSelectedNote, setNotes, onN
   const { t } = useI18n();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const saveStatus = useSyncExternalStore(subscribeEditorSave, () => getSaveStatus(selectedNote?.id));
+  const saveFailure = useSyncExternalStore(subscribeEditorSave, getSaveFailure);
   const [draftSource, setDraftSource] = useState<notes.Note | null>(null);
   const latestDraftRef = useRef({ selectedNote, title, content });
   latestDraftRef.current = { selectedNote, title, content };
@@ -51,17 +52,15 @@ export function useEditorDraft({ selectedNote, updateSelectedNote, setNotes, onN
   }, [selectedNote]);
 
   const saveNote = useCallback(async (): Promise<boolean> => {
-    setIsSaving(true);
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     try {
       await flushEditor();
       return true;
     } catch (error) {
-      alert(`${t.common.error}：${translateAppError(error, t)}`);
+      // The shared queue exposes the failure even if the initiating editor unmounts.
       return false;
-    } finally {
-      setIsSaving(false);
     }
-  }, [t]);
+  }, []);
 
   const cancelPendingSave = useCallback(() => {
     if (saveTimeoutRef.current) {
@@ -107,5 +106,5 @@ export function useEditorDraft({ selectedNote, updateSelectedNote, setNotes, onN
     }, 800);
   }, [title, content, selectedNote, draftSource, saveNote, updateSelectedNote, setNotes, onNotesReloaded, cancelPendingSave, t.editor]);
 
-  return { title, setTitle, content, setContent, draftSource, latestDraftRef, isSaving, saveNote, cancelPendingSave };
+  return { title, setTitle, content, setContent, draftSource, latestDraftRef, saveStatus, saveFailure, saveNote, cancelPendingSave };
 }

@@ -152,7 +152,7 @@ export function NoteEditor({
   }, [isControlledNote, onNoteChange, setStoreSelectedNote]);
 
   const {
-    title, setTitle, content, setContent, draftSource, latestDraftRef, isSaving, saveNote, cancelPendingSave,
+    title, setTitle, content, setContent, draftSource, latestDraftRef, saveStatus, saveFailure, saveNote, cancelPendingSave,
   } = useEditorDraft({ selectedNote, updateSelectedNote, setNotes, onNotesReloaded });
   const { pushUndoSnapshot, handleEditorUndoShortcut } = useEditorUndo({
     noteId: selectedNote?.id, titleInputRef, title, content, setTitle, setContent,
@@ -960,9 +960,21 @@ export function NoteEditor({
     }
   };
 
+  const isSaving = saveStatus === 'saving';
+  const saveWarning = saveFailure && (
+    <div role="alert" className="flex items-center justify-between gap-3 bg-amber-50 px-6 py-2 text-sm text-amber-900">
+      <span className="break-all">
+        {saveFailure.noteId === selectedNote?.id ? t.feedback.saveFailed : t.feedback.otherSaveFailed}
+        {' · '}{translateAppError(saveFailure.error, t)}
+      </span>
+      <button className="shrink-0 font-medium underline" onClick={() => void saveNote()}>{t.feedback.retry}</button>
+    </div>
+  );
+
   if (!selectedNote) {
     return (
       <div className={`${variant === 'modal' ? 'flex h-full min-h-0' : 'flex-1 flex'} items-center justify-center bg-gray-50 relative`}>
+        {saveWarning && <div className="absolute inset-x-0 top-0">{saveWarning}</div>}
         <div className="text-center text-gray-400">
           <Edit3 className="w-12 h-12 mx-auto mb-4 opacity-50" />
           <p>{t.editor.selectNote}</p>
@@ -987,7 +999,8 @@ export function NoteEditor({
       onContextMenu={handleEditorContextMenu}
       className={`${variant === 'modal' ? 'flex h-full min-h-0 min-w-0' : 'flex-1 flex min-h-0 min-w-0 overflow-hidden'} flex-col bg-white`}
     >
-      <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100">
+      {saveWarning}
+      <div className="flex flex-wrap items-center justify-between gap-y-1 px-6 py-3 border-b border-gray-100">
         <div className="flex items-center gap-2">
           {modeButtons.map((btn) => (
             <button
@@ -1006,7 +1019,10 @@ export function NoteEditor({
         </div>
 
         <div className="flex items-center gap-2">
-          {isSaving && <span className="text-xs text-gray-400">{t.common.loading}</span>}
+          <span role="status" className="whitespace-nowrap text-xs text-gray-500">
+            {isSaving && t.feedback.saving}
+            {!isSaving && t.feedback[saveStatus]}
+          </span>
 
           <span className="whitespace-nowrap text-xs font-medium text-gray-400 select-none">
             {formatMessage(t.editor.wordCount, { count: bodyCharacterCount })}

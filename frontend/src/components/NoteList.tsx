@@ -3,6 +3,7 @@ import { Plus, Pin, MoreVertical, Trash2, X, ChevronDown, FolderInput, Folder, F
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useStore } from '../store';
 import { formatMessage, useI18n } from '../i18n';
+import { translateAppError } from '../appError';
 import { notes } from '../../wailsjs/go/models';
 import * as App from '../../wailsjs/go/main/App';
 
@@ -35,7 +36,10 @@ export function NoteList() {
 
   const { t, language } = useI18n();
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletion, setDeletion] = useState<{ ids: string[]; batch: boolean } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [moveMenuOpen, setMoveMenuOpen] = useState(false);
   const [batchTagMenuOpen, setBatchTagMenuOpen] = useState(false);
@@ -46,7 +50,6 @@ export function NoteList() {
   const [editingNotebookName, setEditingNotebookName] = useState('');
   const [dragOverNotebookId, setDragOverNotebookId] = useState<string | null>(null);
   const [confirmDeleteNotebookId, setConfirmDeleteNotebookId] = useState<string | null>(null);
-  const [confirmBatchDelete, setConfirmBatchDelete] = useState(false);
   const [recentLoadingMore, setRecentLoadingMore] = useState(false);
   const [recentHasMore, setRecentHasMore] = useState(true);
   const [dragOverNoteId, setDragOverNoteId] = useState<string | null>(null);
@@ -61,11 +64,11 @@ export function NoteList() {
   const listContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!confirmDeleteId) return;
+    if (!deletion || deleting) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setConfirmDeleteId(null);
+        setDeletion(null);
       }
     };
 
@@ -73,7 +76,7 @@ export function NoteList() {
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [confirmDeleteId]);
+  }, [deletion, deleting]);
 
   useEffect(() => {
     if (!moveMenuOpen && !batchTagMenuOpen) return;
@@ -269,28 +272,48 @@ export function NoteList() {
 
   const handleDeleteClick = (noteId: string, e: MouseEvent) => {
     e.stopPropagation();
-    setConfirmDeleteId(noteId);
+    setDeleteError('');
+    setRefreshFailed(false);
+    setDeletion({ ids: [noteId], batch: false });
     setMenuOpen(null);
   };
 
   const handleConfirmDelete = async () => {
-    if (!confirmDeleteId) return;
-    const noteId = confirmDeleteId;
-    setConfirmDeleteId(null);
-
+    if (!deletion || deleting) return;
+    const { ids, batch } = deletion;
+    setDeleting(true);
+    setDeleteError('');
     try {
-      await App.SoftDeleteNote(noteId);
+      if (!refreshFailed) {
+        if (batch) await App.BatchDeleteNotes(ids);
+        else await App.SoftDeleteNote(ids[0]);
+        const state = useStore.getState();
+        const removed = new Set(ids);
+        if (state.selectedNoteId && removed.has(state.selectedNoteId)) setSelectedNoteId(null);
+        if (batch) clearNoteSelection();
+        else state.setSelectedNoteIds(state.selectedNoteIds.filter(id => !removed.has(id)));
+        setNotes(state.notes.filter(note => !removed.has(note.id)));
+      }
+    } catch (error) {
+      setDeleteError(translateAppError(error, t));
+      setDeleting(false);
+      return;
+    }
+
+    // A failed refresh must never resubmit a committed deletion.
+    try {
       const [updatedNotes, updatedDeleted] = await Promise.all([
         App.ListNotes(),
         App.ListDeletedNotes(),
       ]);
       setNotes(updatedNotes || []);
       setDeletedNotes(updatedDeleted || []);
-      if (selectedNoteId === noteId) {
-        setSelectedNoteId(null);
-      }
+      setDeletion(null);
     } catch (error) {
-      console.error('Failed to delete note:', error);
+      setRefreshFailed(true);
+      setDeleteError(translateAppError(error, t));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -371,23 +394,9 @@ export function NoteList() {
 
   const handleBatchDelete = () => {
     if (selectedNoteIds.length === 0) return;
-    setConfirmBatchDelete(true);
-  };
-
-  const confirmBatchDeleteAction = async () => {
-    try {
-      await App.BatchDeleteNotes(selectedNoteIds);
-      const [updatedNotes, updatedDeleted] = await Promise.all([
-        App.ListNotes(),
-        App.ListDeletedNotes(),
-      ]);
-      setNotes(updatedNotes || []);
-      setDeletedNotes(updatedDeleted || []);
-      clearNoteSelection();
-    } catch (error) {
-      console.error('Failed to batch delete:', error);
-    }
-    setConfirmBatchDelete(false);
+    setDeleteError('');
+    setRefreshFailed(false);
+    setDeletion({ ids: [...selectedNoteIds], batch: true });
   };
 
   const handleBatchMoveToNotebook = async (notebookId: string | null) => {
@@ -1186,29 +1195,39 @@ export function NoteList() {
         )}
       </div>
 
-      {confirmDeleteId && (
+      {deletion && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30"
-          onClick={() => setConfirmDeleteId(null)}
+          onClick={() => !deleting && setDeletion(null)}
         >
           <div
             className="w-[360px] bg-white rounded-xl shadow-xl border border-gray-200 p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="text-sm font-semibold text-gray-900">{t.noteList.deleteNoteTitle}</div>
-            <div className="mt-2 text-sm text-gray-600">{t.noteList.deleteNoteDesc}</div>
+            <div className="text-sm font-semibold text-gray-900">
+              {refreshFailed ? t.feedback.refreshFailed : deletion.batch ? t.noteList.batchDeleteTitle : t.noteList.deleteNoteTitle}
+            </div>
+            {!refreshFailed && <div className="mt-2 text-sm text-gray-600">
+              {deletion.batch ? formatMessage(t.noteList.batchDeleteDesc, { count: deletion.ids.length }) : t.noteList.deleteNoteDesc}
+            </div>}
+            {deleteError && <p role="alert" className="mt-2 break-words text-sm text-red-600">
+              {!refreshFailed && `${t.feedback.deleteFailed} · `}{deleteError}
+            </p>}
             <div className="mt-4 flex justify-end gap-2">
               <button
                 className="px-3 py-2 text-sm rounded-lg border border-gray-200 hover:bg-gray-50"
-                onClick={() => setConfirmDeleteId(null)}
+                disabled={deleting}
+                onClick={() => setDeletion(null)}
               >
-                {t.common.cancel}
+                {refreshFailed ? t.common.close : t.common.cancel}
               </button>
               <button
-                className="px-3 py-2 text-sm rounded-lg bg-red-500 text-white hover:bg-red-600"
+                className={`px-3 py-2 text-sm rounded-lg text-white disabled:opacity-50 ${refreshFailed ? 'bg-accent' : 'bg-red-500 hover:bg-red-600'}`}
+                disabled={deleting}
                 onClick={handleConfirmDelete}
               >
-                {t.common.delete}
+                {refreshFailed ? (deleting ? t.common.loading : t.feedback.refresh)
+                  : deleting ? t.feedback.deleting : deleteError ? t.feedback.retry : t.common.delete}
               </button>
             </div>
           </div>
@@ -1283,36 +1302,6 @@ export function NoteList() {
         </div>
       )}
 
-      {confirmBatchDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30"
-          onClick={() => setConfirmBatchDelete(false)}
-        >
-          <div
-            className="w-[360px] bg-white rounded-xl shadow-xl border border-gray-200 p-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="text-sm font-semibold text-gray-900">{t.noteList.batchDeleteTitle}</div>
-            <div className="mt-2 text-sm text-gray-600">
-              {formatMessage(t.noteList.batchDeleteDesc, { count: selectedNoteIds.length })}
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                className="px-3 py-2 text-sm rounded-lg border border-gray-200 hover:bg-gray-50"
-                onClick={() => setConfirmBatchDelete(false)}
-              >
-                {t.common.cancel}
-              </button>
-              <button
-                className="px-3 py-2 text-sm rounded-lg bg-red-500 text-white hover:bg-red-600"
-                onClick={confirmBatchDeleteAction}
-              >
-                {t.common.delete}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

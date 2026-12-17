@@ -26,6 +26,12 @@ export const enUS: Translations = {
     UNSUPPORTED_IMAGE: 'Unsupported image format.',
     INVALID_DIAGRAM: 'The diagram is not valid SVG and cannot be saved.',
   },
+  feedback: {
+    pending: 'Unsaved', saving: 'Saving…', draft: 'Draft saved', saved: 'Saved',
+    saveFailed: 'Note not saved', otherSaveFailed: 'Another note could not be saved', retry: 'Retry',
+    searchFailed: 'Search failed', deleteFailed: 'Delete failed', deleting: 'Deleting…',
+    refreshFailed: 'Moved to trash, but the list could not be refreshed.', refresh: 'Refresh list',
+  },
   // Common
   common: {
     draftRecoveryFailed: 'Could not recover {count} drafts. They were kept for retry on the next unlock.',

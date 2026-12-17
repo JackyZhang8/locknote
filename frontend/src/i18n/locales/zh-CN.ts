@@ -24,6 +24,12 @@ export const zhCN = {
     UNSUPPORTED_IMAGE: '不支持的图片格式',
     INVALID_DIAGRAM: '图表不是有效的 SVG，无法保存',
   },
+  feedback: {
+    pending: '待保存', saving: '保存中…', draft: '草稿已保留', saved: '已保存',
+    saveFailed: '笔记保存失败', otherSaveFailed: '另一篇笔记保存失败', retry: '重试',
+    searchFailed: '搜索失败', deleteFailed: '删除失败', deleting: '删除中…',
+    refreshFailed: '笔记已移至回收站，但列表刷新失败。', refresh: '刷新列表',
+  },
   // 通用
   common: {
     draftRecoveryFailed: '有 {count} 篇草稿未能恢复，已保留，可在下次解锁时重试。',

@@ -6,7 +6,28 @@ export interface EditorDraft {
   content: string;
 }
 
-const drafts = new Map<string, { draft: EditorDraft; save: EditorFlushHandler; checkpoint?: EditorFlushHandler }>();
+const drafts = new Map<string, { draft: EditorDraft; save: EditorFlushHandler; checkpoint?: EditorFlushHandler; checkpointed?: boolean }>();
+const listeners = new Set<() => void>();
+let saveFailure: { noteId: string; error: unknown } | null = null;
+
+export function subscribeEditorSave(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+function notifySave() {
+  listeners.forEach(listener => listener());
+}
+
+export const getSaveFailure = () => saveFailure;
+
+export function getSaveStatus(noteId?: string): 'pending' | 'draft' | 'saving' | 'saved' {
+  const entry = noteId ? drafts.get(noteId) : undefined;
+  if (!entry) return 'saved';
+  if (writing && !saveFailure) return 'saving';
+  return entry.checkpointed ? 'draft' : 'pending';
+}
+
 let checkpointTimer: ReturnType<typeof setTimeout> | null = null;
 let checkpointing: Promise<void> | null = null;
 let writing: Promise<void> | null = null;
@@ -23,6 +44,8 @@ async function checkpointDrafts() {
     try {
       await job();
       entry.checkpoint = undefined;
+      entry.checkpointed = true;
+      notifySave();
     } catch (error) {
       console.error('Draft checkpoint failed:', error);
     }
@@ -43,6 +66,7 @@ function scheduleCheckpoint(delay = 250) {
 
 export function stageEditorSave(noteId: string, draft: EditorDraft, save: EditorFlushHandler, checkpoint?: EditorFlushHandler) {
   drafts.set(noteId, { draft, save, checkpoint });
+  notifySave();
   scheduleCheckpoint();
 }
 
@@ -54,16 +78,27 @@ async function writeDrafts() {
     const [noteId, pending] = drafts.entries().next().value!;
     if (pending.checkpoint) await checkpointDrafts();
     if (drafts.get(noteId) !== pending) continue;
-    await pending.save();
+    try {
+      await pending.save();
+    } catch (error) {
+      saveFailure = { noteId, error };
+      throw error;
+    }
     if (drafts.get(noteId) === pending) drafts.delete(noteId);
+    notifySave();
   }
 }
 
 export async function flushEditor(): Promise<void> {
-  writing ??= Promise.resolve().then(writeDrafts).finally(() => {
-    writing = null;
-    scheduleCheckpoint();
-  });
+  if (!writing) {
+    saveFailure = null;
+    writing = Promise.resolve().then(writeDrafts).finally(() => {
+      writing = null;
+      scheduleCheckpoint();
+      notifySave();
+    });
+    notifySave();
+  }
   await writing;
 }
 

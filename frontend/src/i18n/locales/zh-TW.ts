@@ -26,6 +26,12 @@ export const zhTW: Translations = {
     UNSUPPORTED_IMAGE: '不支援的圖片格式',
     INVALID_DIAGRAM: '圖表不是有效的 SVG，無法儲存',
   },
+  feedback: {
+    pending: '待儲存', saving: '儲存中…', draft: '草稿已保留', saved: '已儲存',
+    saveFailed: '筆記儲存失敗', otherSaveFailed: '另一篇筆記儲存失敗', retry: '重試',
+    searchFailed: '搜尋失敗', deleteFailed: '刪除失敗', deleting: '刪除中…',
+    refreshFailed: '筆記已移至資源回收筒，但清單更新失敗。', refresh: '重新整理清單',
+  },
   // 通用
   common: {
     draftRecoveryFailed: '有 {count} 篇草稿未能還原，已保留，可於下次解鎖時重試。',

@@ -3,6 +3,7 @@ import { Search, X, Loader2, Folder } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useStore } from '../store';
 import { formatMessage, useI18n } from '../i18n';
+import { translateAppError } from '../appError';
 import { TagsPanel } from './TagsView';
 import { notes as notesModel } from '../../wailsjs/go/models';
 import * as App from '../../wailsjs/go/main/App';
@@ -30,6 +31,7 @@ export function SearchView() {
   const { t } = useI18n();
 
   const [localQuery, setLocalQuery] = useState(searchQuery);
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listContainerRef = useRef<HTMLDivElement>(null);
   const activeRequest = useRef('');
@@ -37,7 +39,11 @@ export function SearchView() {
   const handleCancel = () => {
     const id = activeRequest.current;
     activeRequest.current = '';
-    if (id) void App.CancelSearch(id).catch(() => {});
+    if (id) {
+      void App.CancelSearch(id).catch(() => {});
+      setSearchResults([]);
+      setSearchQuery('');
+    }
     setIsSearching(false);
   };
 
@@ -52,7 +58,10 @@ export function SearchView() {
   }, []);
 
   const handleSearch = async () => {
+    if (activeRequest.current) return;
+    setFailure(null);
     if (!localQuery.trim()) {
+      setSearchQuery('');
       handleCancel();
       setSearchResults([]);
       return;
@@ -71,10 +80,15 @@ export function SearchView() {
         setSearchResults(results || []);
         setSearchQuery(localQuery);
       }
-    } catch {
-      if (activeRequest.current === id) {
-        setSearchResults([]);
-      }
+    } catch (error) {
+      if (activeRequest.current !== id) return;
+      activeRequest.current = '';
+      setSearchResults([]);
+      setSearchQuery('');
+      setSearchProgress(0);
+      setIsSearching(false);
+      setFailure({ error });
+      return;
     }
     if (activeRequest.current !== id) return;
     activeRequest.current = '';
@@ -137,8 +151,12 @@ export function SearchView() {
                 ref={searchRef}
                 type="text"
                 value={localQuery}
-                onChange={(e) => setLocalQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                onChange={(e) => {
+                  if (activeRequest.current) handleCancel();
+                  setFailure(null);
+                  setLocalQuery(e.target.value);
+                }}
+                onKeyDown={(e) => !e.nativeEvent.isComposing && e.key === 'Enter' && handleSearch()}
                 className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
                 placeholder={t.search.placeholder}
               />
@@ -146,6 +164,8 @@ export function SearchView() {
                 <button
                   onClick={() => {
                     handleCancel();
+                    setFailure(null);
+                    setSearchQuery('');
                     setLocalQuery('');
                     setSearchResults([]);
                   }}
@@ -190,7 +210,12 @@ export function SearchView() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6" ref={listContainerRef}>
-          {searchResults.length === 0 && searchQuery && !isSearching ? (
+          {failure ? (
+            <div role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+              <p className="break-words">{t.feedback.searchFailed} · {translateAppError(failure.error, t)}</p>
+              <button onClick={handleSearch} className="mt-2 font-medium underline">{t.feedback.retry}</button>
+            </div>
+          ) : searchResults.length === 0 && searchQuery && !isSearching ? (
             <div className="text-center text-gray-400 py-12">
               <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
               <p>{t.search.noResults}</p>
@@ -229,7 +254,7 @@ export function SearchView() {
                       >
                         <div className="flex items-center gap-2">
                           <h3 className="font-medium text-gray-800 flex-1">
-                            {highlightText(note.title || t.noteList.untitled, localQuery)}
+                            {highlightText(note.title || t.noteList.untitled, searchQuery.trim())}
                           </h3>
                           {notebookName && (
                             <span className="text-xs text-gray-400 flex items-center gap-1">
@@ -239,7 +264,7 @@ export function SearchView() {
                           )}
                         </div>
                         <p className="text-sm text-gray-500 mt-2 line-clamp-2">
-                          {highlightText(note.content?.substring(0, 200) || t.noteList.noContent, localQuery)}
+                          {highlightText(note.content?.substring(0, 200) || t.noteList.noContent, searchQuery.trim())}
                         </p>
                         {note.tags && note.tags.length > 0 && (
                           <div className="flex gap-1 mt-2">
