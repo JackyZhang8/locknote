@@ -105,6 +105,8 @@ export const enUS: Translations = {
     recentTitle: 'Recent',
     newNote: 'New Note',
     newNotebook: 'New Notebook',
+    moreCreate: 'More creation options',
+    fileFailed: 'Note created, but could not be moved to the selected notebook',
     notesCount: '{count} notes',
     selectedCount: 'Selected {count}',
     noNotes: 'No notes',

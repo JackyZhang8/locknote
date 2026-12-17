@@ -103,6 +103,8 @@ export const zhCN = {
     recentTitle: '最近编辑',
     newNote: '新建笔记',
     newNotebook: '新建笔记本',
+    moreCreate: '更多新建选项',
+    fileFailed: '笔记已创建，但未能移入指定笔记本',
     notesCount: '{count} 篇笔记',
     selectedCount: '已选 {count} 项',
     noNotes: '暂无笔记',

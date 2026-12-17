@@ -14,6 +14,8 @@ interface AppState {
   tags: tags.Tag[];
   notebooks: notebooks.Notebook[];
   selectedNoteId: string | null;
+  creatingNote: boolean;
+  newNoteFocusId: string | null;
   selectedNoteIds: string[];
   selectedNote: notes.Note | null;
   selectedNotebookId: string | null;
@@ -77,6 +79,8 @@ const initialState = {
   tags: [] as tags.Tag[],
   notebooks: [] as notebooks.Notebook[],
   selectedNoteId: null as string | null,
+  creatingNote: false,
+  newNoteFocusId: null as string | null,
   selectedNoteIds: [] as string[],
   selectedNote: null as notes.Note | null,
   selectedNotebookId: null as string | null,
@@ -100,7 +104,7 @@ const initialState = {
 export const useStore = create<AppState>((set, get) => ({
   ...initialState,
 
-  setUnlocked: (unlocked) => set({ isUnlocked: unlocked }),
+  setUnlocked: (unlocked) => set({ isUnlocked: unlocked, newNoteFocusId: null }),
   setFirstRun: (firstRun) => set({ isFirstRun: firstRun }),
   setCurrentView: (view) => set({ currentView: view }),
   setNotes: (notes) => set({ notes }),
@@ -108,7 +112,7 @@ export const useStore = create<AppState>((set, get) => ({
   setUndecryptableNotes: (count) => set({ undecryptableNotes: count }),
   setTags: (tags) => set({ tags }),
   setNotebooks: (notebooks) => set({ notebooks }),
-  setSelectedNoteId: (id) => set({ selectedNoteId: id }),
+  setSelectedNoteId: (id) => set({ selectedNoteId: id, newNoteFocusId: null }),
   setSelectedNoteIds: (ids) => set({ selectedNoteIds: ids }),
   toggleNoteSelection: (id) => {
     const { selectedNoteIds } = get();

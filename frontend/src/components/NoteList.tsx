@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type MouseEvent, type DragEvent } from 're
 import { Plus, Pin, MoreVertical, Trash2, X, ChevronDown, FolderInput, Folder, FolderOpen, Book, Tag, Check, ChevronRight, Edit2 } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useStore } from '../store';
+import { createWorkspaceNote } from '../createWorkspaceNote';
+import { shortcuts } from '../shortcuts';
 import { formatMessage, useI18n } from '../i18n';
 import { translateAppError } from '../appError';
 import { notes } from '../../wailsjs/go/models';
@@ -31,7 +33,8 @@ export function NoteList() {
     currentView,
     expandedNotebooks,
     toggleNotebookExpand,
-    setEditorMode,
+    creatingNote,
+    newNoteFocusId,
   } = useStore();
 
   const { t, language } = useI18n();
@@ -58,6 +61,8 @@ export function NoteList() {
   const [draggedNoteIds, setDraggedNoteIds] = useState<string[]>([]);
   const menuContainerRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const createMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const newNoteShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘N' : `Ctrl+${shortcuts.newNote.toUpperCase()}`;
   const batchMoveMenuRef = useRef<HTMLDivElement | null>(null);
   const batchTagMenuRef = useRef<HTMLDivElement | null>(null);
   const lastSelectedId = useRef<string | null>(null);
@@ -136,6 +141,7 @@ export function NoteList() {
 
   useEffect(() => {
     if (!createMenuOpen) return;
+    createMenuRef.current?.querySelector<HTMLButtonElement>('#create-options button')?.focus();
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
@@ -148,6 +154,7 @@ export function NoteList() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setCreateMenuOpen(false);
+        moreRef.current?.focus();
       }
     };
 
@@ -201,8 +208,9 @@ export function NoteList() {
         setRecentHasMore(false);
       }
       if (nextNotes.length > 0) {
-        const existingIds = new Set(notesList.map((note) => note.id));
-        const mergedNotes = [...notesList, ...nextNotes.filter((note) => !existingIds.has(note.id))];
+        const currentNotes = useStore.getState().notes;
+        const existingIds = new Set(currentNotes.map((note) => note.id));
+        const mergedNotes = [...currentNotes, ...nextNotes.filter((note) => !existingIds.has(note.id))];
         setNotes(mergedNotes);
       }
     } catch (error) {
@@ -243,19 +251,9 @@ export function NoteList() {
     overscan: 5,
   });
 
-  const handleCreateNote = async (notebookId?: string | null) => {
-    try {
-      const note = await App.CreateNote(t.noteList.newNote, '');
-      if (notebookId) {
-        await App.SetNoteNotebook(note.id, notebookId);
-      }
-      const updatedNotes = await App.ListNotes();
-      setNotes(updatedNotes || []);
-      setSelectedNoteId(note.id);
-      setEditorMode('edit');
-    } catch (error) {
-      console.error('Failed to create note:', error);
-    }
+  const handleCreateNote = () => {
+    setCreateMenuOpen(false);
+    void createWorkspaceNote();
   };
 
   const handleTogglePin = async (note: notes.Note, e: MouseEvent) => {
@@ -643,12 +641,9 @@ export function NoteList() {
     setNotebookMenuOpen(null);
   };
 
-  const handleCreateNotebookNote = async (notebookId: string) => {
-    await handleCreateNote(notebookId);
+  const handleCreateNotebookNote = (notebookId: string) => {
     setNotebookMenuOpen(null);
-    if (!expandedNotebooks.has(notebookId)) {
-      toggleNotebookExpand(notebookId);
-    }
+    void createWorkspaceNote(notebookId);
   };
 
   const getNotesForNotebook = (notebookId: string) => {
@@ -660,6 +655,17 @@ export function NoteList() {
   };
 
   const showNotebooksInList = currentView === 'notes' && !selectedTagId && !selectedNotebookId;
+
+  useEffect(() => {
+    if (!newNoteFocusId) return;
+    setCreateMenuOpen(false);
+    if (showNotebooksInList) {
+      menuContainerRefs.current[newNoteFocusId]?.closest('[data-note-row]')?.scrollIntoView({ block: 'nearest' });
+    } else {
+      const index = sortedNotes.findIndex(note => note.id === newNoteFocusId);
+      if (index >= 0) virtualizer.scrollToIndex(index, { align: 'auto' });
+    }
+  }, [newNoteFocusId, showNotebooksInList, sortedNotes, virtualizer]);
 
   const selectedNotes = notesList.filter((n) => selectedNoteIds.includes(n.id));
   const selectedNotebookIds = new Set(selectedNotes.map((n) => n.notebookId ?? null));
@@ -675,6 +681,7 @@ export function NoteList() {
     return (
       <div
         key={note.id}
+        data-note-row
         draggable
         onDragStart={(e) => handleDragStart(e, note.id, isSelected)}
         onDragEnd={handleDragEnd}
@@ -813,23 +820,48 @@ export function NoteList() {
               </button>
             )}
           </div>
-          <div className="relative mr-3" ref={createMenuRef}>
+          <div className="relative mr-3 flex shrink-0" ref={createMenuRef}
+            onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setCreateMenuOpen(false); }}>
             <button
-              onClick={() => setCreateMenuOpen(!createMenuOpen)}
-              className="p-2 rounded-lg bg-accent text-white hover:bg-primary-600 transition-colors flex items-center gap-1"
-              title={t.common.create}
+              onClick={handleCreateNote}
+              disabled={creatingNote}
+              aria-label={t.noteList.newNote}
+              aria-keyshortcuts="Meta+N Control+N"
+              title={`${t.noteList.newNote} (${newNoteShortcut})`}
+              className="flex h-9 w-10 items-center justify-center rounded-l-lg bg-primary-700 text-white transition-colors hover:bg-primary-800 focus-visible:outline-offset-2 disabled:opacity-50"
             >
-              <Plus className="w-5 h-5" />
-              <ChevronDown className="w-3 h-3" />
+              <Plus aria-hidden="true" className="w-5 h-5" />
+            </button>
+            <button
+              ref={moreRef}
+              onClick={() => setCreateMenuOpen(open => !open)}
+              onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setCreateMenuOpen(true); } }}
+              disabled={creatingNote}
+              aria-expanded={createMenuOpen}
+              aria-controls={createMenuOpen ? 'create-options' : undefined}
+              aria-label={t.noteList.moreCreate}
+              title={t.noteList.moreCreate}
+              className="flex h-9 w-[26px] items-center justify-center rounded-r-lg border-l border-white/40 bg-primary-700 text-white transition-colors hover:bg-primary-800 aria-expanded:bg-primary-800 focus-visible:outline-offset-2 disabled:opacity-50"
+            >
+              <ChevronDown aria-hidden="true" className="w-4 h-4" />
             </button>
             {createMenuOpen && (
-              <div className="absolute right-0 top-10 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-20 min-w-[140px]">
+              <div id="create-options" role="group" aria-label={t.noteList.moreCreate}
+                className="absolute right-0 top-10 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-20 min-w-[184px]"
+                onKeyDown={e => {
+                  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                  e.preventDefault();
+                  const items = e.currentTarget.querySelectorAll('button');
+                  items[document.activeElement === items[0] ? 1 : 0]?.focus();
+                }}>
                 <button
-                  onClick={() => { handleCreateNote(); setCreateMenuOpen(false); }}
+                  disabled={creatingNote}
+                  onClick={handleCreateNote}
                   className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50 flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
                   {t.noteList.newNote}
+                  <kbd className="ml-auto text-xs text-gray-500">{newNoteShortcut}</kbd>
                 </button>
                 <button
                   onClick={handleCreateNotebookClick}
@@ -986,6 +1018,7 @@ export function NoteList() {
                       {notebookMenuOpen === nb.id && (
                         <div className="absolute right-0 top-8 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50 min-w-[120px]">
                           <button
+                            disabled={creatingNote}
                             onClick={(e) => { e.stopPropagation(); handleCreateNotebookNote(nb.id); }}
                             className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50 flex items-center gap-2"
                           >

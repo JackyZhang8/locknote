@@ -105,6 +105,8 @@ export const zhTW: Translations = {
     recentTitle: '最近編輯',
     newNote: '新增筆記',
     newNotebook: '新增筆記本',
+    moreCreate: '更多新增選項',
+    fileFailed: '筆記已建立，但未能移入指定筆記本',
     notesCount: '{count} 篇筆記',
     selectedCount: '已選 {count} 項',
     noNotes: '暫無筆記',

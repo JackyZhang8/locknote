@@ -1,4 +1,5 @@
 import { countLines } from '../editorLimits';
+import { createWorkspaceNote } from '../createWorkspaceNote';
 import { translateAppError } from '../appError';
 import { useMemo, useState, useEffect, useCallback, useRef, type ClipboardEvent as ReactClipboardEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type UIEvent as ReactUIEvent } from 'react';
 import { Eye, Edit3, Columns, Tag, History, Download, X, Plus, Check, ZoomIn, ZoomOut, ChevronUp, ChevronDown, Bold, Italic, Heading1, Heading2, List, ListOrdered, Quote, Code, Link2, Image as ImageIcon, Pilcrow, Copy, Scissors, Clipboard } from 'lucide-react';
@@ -105,6 +106,8 @@ export function NoteEditor({
 }: NoteEditorProps = {}) {
   const {
     selectedNote: storeSelectedNote,
+    creatingNote,
+    newNoteFocusId,
     setSelectedNote: setStoreSelectedNote,
     editorMode,
     setEditorMode,
@@ -947,18 +950,14 @@ export function NoteEditor({
     setVisibleHistoryCount((count) => Math.min(count + HISTORY_BATCH_SIZE, history.length));
   };
 
-  const handleCreateNewNote = async () => {
-    try {
-      const note = await App.CreateNote(t.noteList.newNote, '');
-      const updatedNotes = await App.ListNotes();
-      setNotes(updatedNotes || []);
-      updateSelectedNote(note);
-      setEditorMode('edit');
-    } catch (error) {
-      console.error('Failed to create note:', error);
-      alert(`${t.common.error}：${translateAppError(error, t)}`);
-    }
-  };
+  useEffect(() => {
+    if (variant !== 'workspace' || !newNoteFocusId || draftSource?.id !== newNoteFocusId ||
+        selectedNote?.id !== newNoteFocusId || !contentTextareaRef.current) return;
+    const state = useStore.getState();
+    if (state.newNoteFocusId !== newNoteFocusId) return;
+    if (!state.isCommandPaletteOpen) contentTextareaRef.current.focus({ preventScroll: true });
+    useStore.setState({ newNoteFocusId: null });
+  }, [variant, newNoteFocusId, selectedNote?.id, draftSource?.id]);
 
   const isSaving = saveStatus === 'saving';
   const saveWarning = saveFailure && (
@@ -982,7 +981,9 @@ export function NoteEditor({
         </div>
         {variant === 'workspace' ? (
           <button
-            onClick={handleCreateNewNote}
+            onClick={() => void createWorkspaceNote()}
+            disabled={creatingNote}
+            aria-label={t.noteList.newNote}
             className="fixed bottom-8 right-8 w-14 h-14 rounded-full bg-accent text-white shadow-lg hover:bg-primary-600 hover:shadow-xl transition-all flex items-center justify-center group"
             title={t.noteList.newNote}
           >
@@ -1193,6 +1194,7 @@ export function NoteEditor({
         {(editorMode === 'edit' || editorMode === 'split') && (
           <div
             data-editor-pane="markdown"
+            data-workspace-editor={variant === 'workspace' ? '' : undefined}
             className={`flex min-h-0 flex-col ${editorMode === 'split' ? 'min-w-0 border-r border-gray-100' : 'min-w-0 flex-1'}`}
           >
             <input

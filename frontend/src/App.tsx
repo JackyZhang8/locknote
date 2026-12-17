@@ -13,6 +13,7 @@ import { flushEditor, runAfterEditorSave } from './editorFlush';
 import { formatMessage, useI18n } from './i18n';
 import { translateAppError } from './appError';
 import { getAppShortcut, shortcuts } from './shortcuts';
+import { createWorkspaceNote } from './createWorkspaceNote';
 
 const loadMainLayout = () => import('./components/MainLayout');
 const MainLayout = lazy(() => loadMainLayout().then((m) => ({ default: m.MainLayout })));
@@ -213,7 +214,8 @@ function AppRoot() {
         useStore.getState().setCommandPaletteOpen(true);
         return;
       }
-      if (key && !isTypingTarget && !useStore.getState().isCommandPaletteOpen) {
+      const isWorkspaceEditor = target?.closest('[data-workspace-editor]');
+      if (key && (!isTypingTarget || (key === shortcuts.newNote && isWorkspaceEditor)) && !useStore.getState().isCommandPaletteOpen) {
         if (key === shortcuts.lock) {
           e.preventDefault();
           void (async () => {
@@ -231,16 +233,7 @@ function AppRoot() {
 
         if (key === shortcuts.newNote) {
           e.preventDefault();
-          App.CreateNote(t.noteList.newNote, '')
-            .then(async (note) => {
-              const updatedNotes = await App.ListNotes();
-              useStore.getState().setNotes(updatedNotes || []);
-              useStore.getState().setSelectedNoteId(note.id);
-              useStore.getState().setCurrentView('notes');
-            })
-            .catch((error) => {
-              console.error('Failed to create note:', error);
-            });
+          void createWorkspaceNote();
           return;
         }
       }
@@ -248,7 +241,7 @@ function AppRoot() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isUnlocked, t.common.error, t.noteList.newNote]);
+  }, [isUnlocked, t.common.error]);
 
   useEffect(() => {
     const offLocked = EventsOn('app:locked', () => useStore.getState().setUnlocked(false));

@@ -56,6 +56,8 @@ export function MainLayout() {
     let cancelled = false;
     const loadSelectedNote = async () => {
       if (selectedNoteId) {
+        // CreateNote already returned the full note; don't overwrite first keystrokes with a late read.
+        if (useStore.getState().newNoteFocusId === selectedNoteId) return;
         try {
           const note = await App.GetNote(selectedNoteId);
           if (!cancelled) setSelectedNote(note);
